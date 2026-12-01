@@ -1414,7 +1414,8 @@ window.SWAuth = (function(){
   const DPR = () => Math.min(devicePixelRatio || 1, 1.25);              // 캔버스 해상도 제한 (렉 감소)
   if (REAL){ document.documentElement.classList.add('real'); S.x = S.tx = ROOM/2; S.y = S.ty = ROOM/2; }
   const posLive = () => !!(LIVE.src && LIVE.pos && Date.now() - LIVE.pos.at < 2500);   // 레이더가 보낸 실측 위치가 있는지
-  const seen = () => !REAL || posLive() || (LIVE.src && (LIVE.present || S.mode !== 'normal'));   // 대상자 점을 그릴지
+  const posHeld = () => !!(LIVE.src && LIVE.pos && Date.now() - LIVE.pos.at < 8000);   // 화면 표시용: 위치가 잠깐(8초 안) 안 와도 마지막 자리에 점을 멈춰 둠
+  const seen = () => !REAL || posHeld() || (LIVE.src && (LIVE.present || S.mode !== 'normal'));   // 대상자 점을 그릴지
   // 레이더 좌표(레이더 바로 아래가 0,0 · m) → 방 좌표. 방향이 반대로 보이면 장치 설정에서 축 뒤집기
   // 레이더가 보낸 실측 높이(Z). 원격(Firebase)은 몇 초 간격으로 오므로 8초까지는 마지막 값을 이어서 씀 (그래프가 끊기지 않게)
   const zLive = () => !!(LIVE.src && LIVE.z && Date.now() - LIVE.z.at < 8000);
@@ -2153,12 +2154,12 @@ window.SWAuth = (function(){
     const dt = Math.min(0.1, (t-last)/1000); last = t;
     sweep += dt*1.4;
     if (S.view === '3d' && !drag && !reduce) S.yaw += dt*0.08;
-    if (REAL && !posLive()){ S.x += (ROOM/2 - S.x)*Math.min(1, dt*2); S.y += (ROOM/2 - S.y)*Math.min(1, dt*2); }
+    if (REAL && !posHeld()){ S.x += (ROOM/2 - S.x)*Math.min(1, dt*2); S.y += (ROOM/2 - S.y)*Math.min(1, dt*2); }
     if (REAL && posLive()){
       const k = Math.min(1, dt*8), [tx, ty] = posAhead();   // 앞서 그린 목표를 빠르게 따라감
       S.x += (tx - S.x)*k; S.y += (ty - S.y)*k;
       pT += dt; if (pT >= 0.3){ pT = 0; S.trail.push([S.x,S.y]); if (S.trail.length > 30) S.trail.shift(); }
-    } else if (REAL && S.trail.length && !posLive()){ S.trail.length = 0; }
+    } else if (REAL && S.trail.length && !posHeld()){ S.trail.length = 0; }
     if (!REAL && S.mode === 'normal' && !S.rest){
       const dx = S.tx-S.x, dy = S.ty-S.y, dist = Math.hypot(dx,dy);
       if (dist > 0.03){ const v = Math.min(dist, 0.6*dt); S.x += dx/dist*v; S.y += dy/dist*v; }
