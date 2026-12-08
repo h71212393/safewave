@@ -628,6 +628,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
 .auth .gintro{font-size:13.5px;color:var(--tx2);line-height:1.6;margin:0 0 4px;text-align:center}
 .auth .gintro b{color:#C7D2FE}
 .qrbox{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.qrbox[hidden]{display:none}
 .qrbox .qr{background:#fff;border-radius:12px;padding:10px;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
 .qrbox .qr svg,.qrbox .qr img{width:100%;height:100%}
 .qrbox .qurl{font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--tx2);background:var(--inset);border:1px solid var(--bd2);border-radius:8px;padding:8px 10px}
@@ -1073,23 +1074,15 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
 <!-- ================= 관리자 (관리자 계정만) ================= -->
 <div class="view" id="view-admin" hidden>
   <div class="vtitle" style="margin-bottom:16px">
-    <div><h2>관리자</h2><p>관리자 계정에만 보이는 메뉴입니다. 보드 펌웨어처럼 잘못 건드리면 장치가 멈출 수 있는 작업을 모아 두었습니다.</p></div>
+    <div><h2>관리자</h2><p>관리자 계정에만 보이는 메뉴입니다. 보드 펌웨어처럼 잘못 건드리면 장치가 멈출 수 있는 작업과 시연용 QR 을 모아 두었습니다.</p></div>
   </div>
   <section class="glass panel" aria-labelledby="hOta">
     <div class="ph"><div class="tt"><div class="ico" style="background:rgba(167,139,250,.14);color:#A78BFA;border:1px solid rgba(167,139,250,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div><div><h3 id="hOta">펌웨어 무선 업데이트</h3><p>USB 없이 인터넷으로 보드 펌웨어를 바꿉니다</p></div></div></div>
     <div class="otalist" id="otaList"></div>
     <span class="help" style="display:block;margin-top:10px">장치마다 파일이 달라요. 센서1 = <code>SafeWave_Node\build\거실\SafeWave_Node.ino.bin</code>, 센서2 = <code>…\build\큰방\…</code>, 중앙 컨트롤 = <code>SafeWave_Hub\build\SafeWave_Hub.ino.bin</code>. 다른 장치 파일을 고르면 막아 줍니다. 받는 동안에도 감지는 계속되고, 실패하면 지금 펌웨어 그대로 동작합니다. 파일에는 와이파이 비밀번호가 들어 있어서 관리자만 볼 수 있게 올리고, 끝나면 지웁니다.</span>
   </section>
-</div>
-
-<!-- ================= 회원 관리 (관리자) ================= -->
-<div class="view" id="view-users" hidden>
-  <div class="vtitle" style="margin-bottom:16px">
-    <div><h2>회원 관리</h2><p>가입 신청을 승인하거나 권한을 바꿉니다. 일반 회원은 실시간 화면 보기와 알람 확인만 할 수 있습니다.</p></div>
-    <button type="button" class="ghost" id="uReload">새로고침</button>
-  </div>
-  <section class="glass panel" style="margin-bottom:16px" aria-labelledby="qTitle">
-    <div class="ph"><h3 id="qTitle" style="margin:0 0 4px">시연용 QR</h3></div>
+  <section class="glass panel" style="margin-top:18px" aria-labelledby="qTitle">
+    <div class="ph"><div class="tt"><div class="ico" style="background:rgba(129,140,248,.14);color:#A5B4FC;border:1px solid rgba(129,140,248,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg></div><div><h3 id="qTitle">시연용 QR</h3><p>찍으면 승인 없이 보기 전용 손님으로 입장</p></div></div></div>
     <p class="help" style="margin:0 0 12px">QR 을 찍은 사람은 승인 없이 이름만 넣고 <b>보기 전용 손님</b>으로 들어옵니다. 이용 시간이 지나면 자동으로 차단·탈퇴되고, QR 을 끄면 더 이상 새로 들어올 수 없습니다. 알람 확인·설정 변경·대상자 정보는 손님에게 보이지 않습니다.</p>
     <div class="qform">
       <div class="f"><label for="qMins">손님 이용 시간</label><select id="qMins"><option value="30">30분</option><option value="60" selected>1시간</option><option value="120">2시간</option></select></div>
@@ -1107,6 +1100,14 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
     <div class="qlist tscroll"><table class="utable"><thead><tr><th scope="col">QR</th><th scope="col">쓸 수 있는 때</th><th scope="col">이용 시간</th><th scope="col">들어온 손님</th><th scope="col" style="text-align:right">관리</th></tr></thead><tbody id="qBody"><tr><td colspan="5" style="color:var(--mu)">만든 QR 이 없습니다.</td></tr></tbody></table></div>
     <p class="aerr" id="qErr" role="alert" style="text-align:left;color:#FDA4AF;font-size:13px;margin:8px 0 0"></p>
   </section>
+</div>
+
+<!-- ================= 회원 관리 (관리자) ================= -->
+<div class="view" id="view-users" hidden>
+  <div class="vtitle" style="margin-bottom:16px">
+    <div><h2>회원 관리</h2><p>가입 신청을 승인하거나 권한을 바꿉니다. 일반 회원은 실시간 화면 보기와 알람 확인만 할 수 있습니다.</p></div>
+    <button type="button" class="ghost" id="uReload">새로고침</button>
+  </div>
   <section class="glass panel">
     <div class="tscroll">
       <table class="utable">
@@ -1878,7 +1879,7 @@ window.SWAuth = (function(){
     if (tab === 'profile') fillProfileForm();
     if (tab === 'settings'){ fillSettingsForm(); if (window.swWifiLoad && SWAuth.token()) window.swWifiLoad(); }
     if (tab === 'admin' && window.swOtaInit && SWAuth.token()) window.swOtaInit();
-    if (tab === 'users') SWAuth.loadUsers();
+    if (tab === 'users' || tab === 'admin') SWAuth.loadUsers();   // 관리자 화면의 시연용 QR 목록도 같이 새로 고침
     if (tab === 'live') requestAnimationFrame(fitAll);
     window.scrollTo({ top:0, behavior: reduce ? 'auto' : 'smooth' });
   }
