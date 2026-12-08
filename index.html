@@ -621,6 +621,21 @@ html:not(.role-admin) #view-profile :is(input,select,textarea){border-color:tran
 .rtag.rejected{background:rgba(244,63,94,.16);color:#FDA4AF}
 .rtag.kicked{background:rgba(244,63,94,.28);color:#FECDD3}
 .utable .ghost.kick{border-color:rgba(251,113,133,.45);color:#FDA4AF}
+/* 시연 손님 (QR 로 들어온 보기 전용 · 정해진 시간 뒤 자동 차단) */
+.rtag.guest{background:rgba(129,140,248,.2);color:#C7D2FE}
+.chip.user .rb.gst{background:rgba(129,140,248,.2);color:#C7D2FE}
+html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
+.auth .gintro{font-size:13.5px;color:var(--tx2);line-height:1.6;margin:0 0 4px;text-align:center}
+.auth .gintro b{color:#C7D2FE}
+.qrbox{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.qrbox .qr{background:#fff;border-radius:12px;padding:10px;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+.qrbox .qr svg,.qrbox .qr img{width:100%;height:100%}
+.qrbox .qurl{font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--tx2);background:var(--inset);border:1px solid var(--bd2);border-radius:8px;padding:8px 10px}
+.qform{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.qform .f{min-width:150px}
+.qlist{margin-top:14px}
+.qlist .ghost{min-height:30px;padding:3px 10px;font-size:12px}
+@media (max-width:640px){.qrbox{grid-template-columns:1fr}.qrbox .qr{margin:0 auto}}
 @media (max-width:760px){.utable thead{display:none}.utable tr{display:block;padding:8px 0;border-bottom:1px solid var(--bd)}.utable td{display:block;border:0;padding:4px 2px}.utable td.acts{justify-content:flex-start}}
 </style>
 </head>
@@ -634,7 +649,13 @@ html:not(.role-admin) #view-profile :is(input,select,textarea){border-color:tran
       <div><h2>SafeWave 관제 로그인</h2><p>승인된 관리자와 보호자만 이용할 수 있습니다</p></div>
     </div>
     <div id="aForms">
-      <div class="atabs" role="tablist" aria-label="로그인 또는 회원가입">
+      <form id="fGuest" novalidate hidden>
+        <p class="gintro"><b>시연 손님</b>으로 바로 입장합니다.<br>관리자가 정한 시간 동안 실시간 화면을 볼 수 있어요 (보기 전용).</p>
+        <div class="f"><label for="gName">이름</label><input id="gName" autocomplete="name" maxlength="20" required></div>
+        <button type="submit" class="primary">바로 입장</button>
+        <button type="button" class="link" id="gToLogin">관리자·보호자 로그인</button>
+      </form>
+      <div class="atabs" id="aTabs" role="tablist" aria-label="로그인 또는 회원가입">
         <button type="button" role="tab" id="atLogin" aria-selected="true" aria-controls="fLogin">로그인</button>
         <button type="button" role="tab" id="atJoin" aria-selected="false" aria-controls="fJoin">회원가입</button>
       </div>
@@ -682,7 +703,7 @@ html:not(.role-admin) #view-profile :is(input,select,textarea){border-color:tran
     <button type="button" data-view="daegu-102-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></svg><span data-nm="daegu-102-2">센서2</span> 관제</button>
     <button type="button" data-view="both"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/></svg>함께 보기</button>
     <button type="button" data-go="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>이벤트 로그 <span class="cnt" id="navCnt">0</span></button>
-    <button type="button" data-go="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>대상자 정보</button>
+    <button type="button" data-go="profile" class="gst-hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>대상자 정보</button>
     <button type="button" data-go="settings" class="adm-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>장치 설정</button>
     <button type="button" data-go="users" class="adm-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>회원 관리 <span class="cnt hot" id="uPend" hidden>0</span></button>
     <button type="button" data-go="admin" class="adm-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>관리자</button>
@@ -1067,6 +1088,25 @@ html:not(.role-admin) #view-profile :is(input,select,textarea){border-color:tran
     <div><h2>회원 관리</h2><p>가입 신청을 승인하거나 권한을 바꿉니다. 일반 회원은 실시간 화면 보기와 알람 확인만 할 수 있습니다.</p></div>
     <button type="button" class="ghost" id="uReload">새로고침</button>
   </div>
+  <section class="glass panel" style="margin-bottom:16px" aria-labelledby="qTitle">
+    <div class="ph"><h3 id="qTitle" style="margin:0 0 4px">시연용 QR</h3></div>
+    <p class="help" style="margin:0 0 12px">QR 을 찍은 사람은 승인 없이 이름만 넣고 <b>보기 전용 손님</b>으로 들어옵니다. 이용 시간이 지나면 자동으로 차단·탈퇴되고, QR 을 끄면 더 이상 새로 들어올 수 없습니다. 알람 확인·설정 변경·대상자 정보는 손님에게 보이지 않습니다.</p>
+    <div class="qform">
+      <div class="f"><label for="qMins">손님 이용 시간</label><select id="qMins"><option value="30">30분</option><option value="60" selected>1시간</option><option value="120">2시간</option></select></div>
+      <div class="f"><label for="qValid">QR 쓸 수 있는 기간</label><select id="qValid"><option value="today" selected>오늘 자정까지</option><option value="3">3시간</option><option value="24">24시간</option><option value="168">7일</option></select></div>
+      <button type="button" class="primary" id="qMake">QR 만들기</button>
+    </div>
+    <div class="qrbox" id="qShow" hidden style="margin-top:16px">
+      <div class="qr" id="qImg" role="img" aria-label="시연 입장 QR 코드"></div>
+      <div style="min-width:0;display:flex;flex-direction:column;gap:10px">
+        <div id="qInfo" style="font-weight:800"></div>
+        <div class="qurl" id="qUrl"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost" id="qCopy">주소 복사</button><button type="button" class="ghost" id="qBig">크게 보기·인쇄</button></div>
+      </div>
+    </div>
+    <div class="qlist tscroll"><table class="utable"><thead><tr><th scope="col">QR</th><th scope="col">쓸 수 있는 때</th><th scope="col">이용 시간</th><th scope="col">들어온 손님</th><th scope="col" style="text-align:right">관리</th></tr></thead><tbody id="qBody"><tr><td colspan="5" style="color:var(--mu)">만든 QR 이 없습니다.</td></tr></tbody></table></div>
+    <p class="aerr" id="qErr" role="alert" style="text-align:left;color:#FDA4AF;font-size:13px;margin:8px 0 0"></p>
+  </section>
   <section class="glass panel">
     <div class="tscroll">
       <table class="utable">
@@ -1132,6 +1172,12 @@ window.SWAuth = (function(){
   let sess = null, me = null, joinName = '', refreshT = null, pendT = null, roleT = null;
   let readyRes; const ready = new Promise(r => readyRes = r);
   const onRefresh = [];
+  // 시연용 QR: 주소 끝 ?join=<코드> 로 들어오면 이름만 넣고 보기 전용 손님으로 입장
+  const JOIN = (() => { try{ const c = new URLSearchParams(location.search).get('join'); return c && /^[A-Za-z0-9]{6,32}$/.test(c) ? c : ''; }catch(e){ return ''; } })();
+  const GUSED = 'sw-guest-used:';
+  let guestT = null;
+  const guestLeft = m => (m && m.role === 'guest') ? (+m.at || 0) + (+m.mins || 0) * 60000 - Date.now() : -1;
+  const dropJoin = () => { if (JOIN){ try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){} } };
 
   const ERR = {
     EMAIL_EXISTS: '이미 가입된 이메일입니다. 로그인해 주세요.',
@@ -1194,8 +1240,9 @@ window.SWAuth = (function(){
   // ---------- 화면 ----------
   function showForms(tab){
     $a('aForms').hidden = false; $a('aWait').hidden = true;
-    const join = tab === 'join';
-    $a('fLogin').hidden = join; $a('fJoin').hidden = !join;
+    const guest = tab === 'guest', join = tab === 'join';
+    $a('fGuest').hidden = !guest; $a('aTabs').hidden = guest;
+    $a('fLogin').hidden = guest || join; $a('fJoin').hidden = guest || !join;
     $a('atLogin').setAttribute('aria-selected', String(!join)); $a('atJoin').setAttribute('aria-selected', String(join));
   }
   function showWait(text){
@@ -1205,6 +1252,9 @@ window.SWAuth = (function(){
 
   async function enter(){
     me = await db('GET', '/users/' + sess.uid);
+    if (!me && !sess.email){   // 이메일 없는 계정 = QR 손님인데 기록이 지워짐 (시간 끝나 관리자 화면이 정리함)
+      me = { role: 'guest', name: '', at: 0, mins: 0 }; apply(); return;
+    }
     if (!me){   // 처음 로그인(또는 가입 직후): 승인 대기로 등록
       me = { name: joinName || sess.email.split('@')[0], email: sess.email, role: 'pending', at: { '.sv': 'timestamp' } };
       await db('PUT', '/users/' + sess.uid, me);
@@ -1231,6 +1281,28 @@ window.SWAuth = (function(){
         }catch(e){}
       }, 30000);
       readyRes();
+    } else if (role === 'guest' && guestLeft(me) > 0){
+      // 시연 손님: 보기 전용, 정해진 시간이 지나면 화면을 닫음 (Firebase 규칙도 그 뒤로는 읽기를 막음)
+      root.classList.add('authed', 'role-guest'); root.classList.remove('role-admin');
+      $a('uName').textContent = me.name || '손님';
+      $a('uRole').classList.remove('adm'); $a('uRole').classList.add('gst');
+      const tick = () => {
+        const left = guestLeft(me);
+        if (left <= 0){ guestEnd(); return; }
+        $a('uRole').textContent = '시연 손님 · 남은 ' + Math.ceil(left / 60000) + '분';
+      };
+      tick(); clearInterval(guestT); guestT = setInterval(tick, 10000);
+      scheduleRefresh();
+      clearInterval(roleT);
+      roleT = setInterval(async () => {
+        try{
+          const m = await db('GET', '/users/' + sess.uid);
+          if (!m || m.role !== 'guest'){ clearInterval(roleT); clearInterval(guestT); me = m || { name: me.name, role: 'kicked' }; root.classList.remove('authed', 'role-guest'); apply(); }
+        }catch(e){}
+      }, 30000);
+      readyRes();
+    } else if (role === 'guest'){
+      guestEnd();
     } else if (role === 'rejected'){
       showWait(`<b>${esc(me.name)}</b> 님의 가입 신청이 거절되었습니다.<br>관리자에게 문의해 주세요.`);
     } else if (role === 'kicked'){
@@ -1239,8 +1311,17 @@ window.SWAuth = (function(){
       showWait(`<b>${esc(me.name)}</b> 님, 가입 신청이 접수되었습니다.<br>관리자가 승인하면 이용할 수 있습니다.<br><small style="color:var(--mu)">${esc(sess.email)}</small>`);
     }
   }
+  function guestEnd(){
+    clearInterval(guestT); clearInterval(roleT); clearTimeout(refreshT);
+    root.classList.remove('authed', 'role-guest');
+    try{ localStorage.removeItem(LSK); }catch(e){}
+    $a('aRecheck').hidden = true;
+    const nm = (me && me.name) || '손님', mins = me && me.mins;
+    showWait(`<b>${esc(nm)}</b> 님, 시연 이용 시간${mins ? '(' + esc(mins) + '분)' : ''}이 끝났습니다.<br>SafeWave 시연을 봐 주셔서 감사합니다.`);
+  }
   function logout(){
     try{ localStorage.removeItem(LSK); }catch(e){}
+    dropJoin();
     location.reload();
   }
 
@@ -1251,16 +1332,24 @@ window.SWAuth = (function(){
   }
 
   // ---------- 회원 관리 (관리자) ----------
-  const ROLE_TX = { pending: '승인 대기', member: '보호자', admin: '관리자', rejected: '거절됨', kicked: '추방됨' };
+  const ROLE_TX = { pending: '승인 대기', member: '보호자', admin: '관리자', rejected: '거절됨', kicked: '추방됨', guest: '시연 손님' };
   let users = {};
   async function loadUsers(){
     try{ users = (await db('GET', '/users')) || {}; }catch(e){ $a('uBody').innerHTML = `<tr><td colspan="5" style="color:#FDA4AF">${esc(errMsg(e))}</td></tr>`; return; }
+    // 이용 시간이 끝난 QR 손님은 목록에서 지움 (자동 탈퇴)
+    for (const k of Object.keys(users)){
+      const u = users[k];
+      if (u && u.invite && (+u.at || 0) + (+u.mins || 0) * 60000 < Date.now() - 60000){
+        try{ await db('DELETE', '/users/' + k); delete users[k]; }catch(e){}
+      }
+    }
+    loadInvites();
     const pend = Object.values(users).filter(u => u && u.role === 'pending').length;
     $a('uPend').textContent = pend; $a('uPend').hidden = !pend;
     renderUsers();
   }
   function renderUsers(){
-    const order = { pending: 0, admin: 1, member: 2, rejected: 3, kicked: 4 };
+    const order = { pending: 0, admin: 1, member: 2, guest: 3, rejected: 4, kicked: 5 };
     const list = Object.keys(users).map(uid => Object.assign({ uid }, users[uid])).sort((a,b) => (order[a.role] ?? 9) - (order[b.role] ?? 9) || (b.at || 0) - (a.at || 0));
     if (!list.length){ $a('uBody').innerHTML = '<tr><td colspan="5" style="color:var(--mu)">가입한 회원이 없습니다.</td></tr>'; return; }
     $a('uBody').innerHTML = list.map(u => {
@@ -1273,12 +1362,144 @@ window.SWAuth = (function(){
         if (u.role === 'member') acts += btn('admin', '관리자로') + btn('rejected', '이용 중지');
         if (u.role === 'admin') acts += btn('member', '보호자로');
         if (u.role === 'member' || u.role === 'admin' || u.role === 'rejected') acts += btn('kicked', '추방', 'kick');
-        if (u.role === 'kicked') acts += btn('member', '복구 (보호자로)', 'go');
+        if (u.role === 'kicked' && !u.invite) acts += btn('member', '복구 (보호자로)', 'go');
+        if (u.role === 'guest') acts += btn('kicked', '추방', 'kick');
       } else acts = '<span style="color:var(--mu);font-size:12px">나</span>';
-      return `<tr><td><b>${esc(u.name || '-')}</b></td><td>${esc(u.email || '-')}</td><td><span class="rtag ${esc(u.role)}">${esc(ROLE_TX[u.role] || u.role || '-')}</span></td>`
+      let rtx = ROLE_TX[u.role] || u.role || '-';
+      if (u.role === 'guest'){ const left = (+u.at || 0) + (+u.mins || 0) * 60000 - Date.now(); rtx += left > 0 ? ' · 남은 ' + Math.ceil(left / 60000) + '분' : ' · 끝남'; }
+      return `<tr><td><b>${esc(u.name || '-')}</b></td><td>${esc(u.email || (u.invite ? 'QR 입장' : '-'))}</td><td><span class="rtag ${esc(u.role)}">${esc(rtx)}</span></td>`
         + `<td style="font-family:var(--mono);font-size:12px;color:var(--mu)">${d ? d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') : '-'}</td><td class="acts">${acts}</td></tr>`;
     }).join('');
   }
+
+  // ---------- 시연용 QR (관리자) ----------
+  let invites = {}, curQ = '', qrLib = null;
+  const fmtT = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const qErr = t => { $a('qErr').textContent = t || ''; };
+  // 내 컴퓨터 파일로 열었을 때도 손님은 GitHub 사이트로 들어가게 함
+  const qUrl = c => (/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin + location.pathname : 'https://h71212393.github.io/safewave/') + '?join=' + c;
+  function loadQrLib(){
+    if (window.qrcode) return Promise.resolve();
+    if (!qrLib) qrLib = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+      s.onload = res; s.onerror = () => { qrLib = null; s.remove(); rej(new Error('QR 그림 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
+  async function qrSvg(text, cell){
+    await loadQrLib();
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: cell || 6, margin: 2, scalable: true });
+  }
+  async function loadInvites(){
+    try{ invites = (await db('GET', '/invites')) || {}; }catch(e){ qErr(errMsg(e)); return; }
+    // 끝난 지 하루가 지난 QR 은 지움
+    for (const c of Object.keys(invites)){
+      const v = invites[c];
+      if (!v || +v.until < Date.now() - 86400000){ try{ await db('DELETE', '/invites/' + c); delete invites[c]; }catch(e){} }
+    }
+    renderInvites();
+  }
+  function renderInvites(){
+    const codes = Object.keys(invites).sort((a, b) => ((invites[b] || {}).at || 0) - ((invites[a] || {}).at || 0));
+    if (!codes.length){ $a('qBody').innerHTML = '<tr><td colspan="5" style="color:var(--mu)">만든 QR 이 없습니다.</td></tr>'; return; }
+    $a('qBody').innerHTML = codes.map(c => {
+      const v = invites[c] || {}, live = +v.until > Date.now();
+      const n = Object.values(users).filter(u => u && u.invite === c && u.role === 'guest' && (+u.at || 0) + (+u.mins || 0) * 60000 > Date.now()).length;
+      const b = (act, tx, cls) => `<button type="button" class="ghost ${cls || ''}" data-qa="${act}" data-q="${esc(c)}">${tx}</button>`;
+      return `<tr><td style="font-family:var(--mono);font-size:12px">${esc(c.slice(0, 6))}…</td>`
+        + `<td>${live ? esc(fmtT(v.until)) + ' 까지' : '<span style="color:var(--mu)">끝남</span>'}</td><td>${esc(v.mins)}분</td><td>${n}명 이용 중</td>`
+        + `<td class="acts">${live ? b('show', 'QR 보기', 'go') + b('off', '끄기', 'kick') : b('off', '지우기')}</td></tr>`;
+    }).join('');
+  }
+  async function showQr(c){
+    const v = invites[c]; if (!v) return;
+    curQ = c; const u = qUrl(c);
+    $a('qShow').hidden = false; $a('qUrl').textContent = u;
+    $a('qInfo').textContent = `손님 ${v.mins}분 이용 · ${fmtT(v.until)} 까지 입장 가능`;
+    $a('qImg').textContent = '만드는 중…';
+    try{ $a('qImg').innerHTML = await qrSvg(u, 6); }catch(e){ $a('qImg').textContent = ''; qErr(errMsg(e)); }
+  }
+  $a('qMake').onclick = async () => {
+    const b = $a('qMake'); b.disabled = true; qErr('');
+    try{
+      const mins = +$a('qMins').value, vv = $a('qValid').value;
+      let until;
+      if (vv === 'today'){ const d = new Date(); d.setHours(24, 0, 0, 0); until = d.getTime(); }
+      else until = Date.now() + (+vv) * 3600000;
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', r = new Uint8Array(12);
+      crypto.getRandomValues(r);
+      const c = Array.from(r, x => A[x % A.length]).join('');
+      await db('PUT', '/invites/' + c, { until, mins, by: sess.uid, at: { '.sv': 'timestamp' } });
+      invites[c] = { until, mins, by: sess.uid, at: Date.now() };
+      renderInvites(); await showQr(c);
+      if (window.swLogShared) window.swLogShared(`시연용 QR 생성 (손님 ${mins}분 이용, ${fmtT(until)} 까지 입장)`, 'sys');
+    }catch(e){ qErr(errMsg(e)); }
+    finally{ b.disabled = false; }
+  };
+  $a('qCopy').onclick = async () => {
+    const u = $a('qUrl').textContent; if (!u) return;
+    try{ await navigator.clipboard.writeText(u); $a('qCopy').textContent = '복사됨'; }
+    catch(e){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($a('qUrl')); s.removeAllRanges(); s.addRange(rg); $a('qCopy').textContent = 'Ctrl+C 로 복사'; }
+    setTimeout(() => { $a('qCopy').textContent = '주소 복사'; }, 2000);
+  };
+  $a('qBig').onclick = async () => {
+    if (!curQ) return;
+    const u = qUrl(curQ), v = invites[curQ] || {};
+    const w = window.open('', '_blank');   // 팝업 차단을 피하려고 누른 즉시 창부터 엶
+    if (!w){ qErr('새 창이 막혔습니다. 주소 복사로 써 주세요.'); return; }
+    let svg = '';
+    try{ svg = await qrSvg(u, 12); }catch(e){ w.close(); qErr(errMsg(e)); return; }
+    w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>SafeWave 시연 QR</title><style>`
+      + `body{font-family:system-ui,"Malgun Gothic",sans-serif;text-align:center;padding:32px;color:#0f172a;background:#fff}h1{font-size:30px;margin:0 0 8px}`
+      + `.s{font-size:18px;margin-bottom:20px;color:#334155}svg{width:min(78vmin,520px);height:auto}p{font-size:13px;word-break:break-all;color:#64748b}`
+      + `button{font-size:16px;padding:10px 22px;margin-top:8px}@media print{button{display:none}}</style></head><body>`
+      + `<h1>SafeWave 실시간 관제 시연</h1><div class="s">휴대폰 카메라로 찍고 이름만 넣으면 바로 볼 수 있어요 (${esc(v.mins)}분 · 보기 전용)</div>`
+      + svg + `<p>${esc(u)}</p><button onclick="print()">인쇄</button></body></html>`);
+    w.document.close();
+  };
+  $a('qBody').addEventListener('click', async e => {
+    const b = e.target.closest('[data-qa]'); if (!b) return;
+    const c = b.dataset.q;
+    if (b.dataset.qa === 'show'){ showQr(c); return; }
+    b.disabled = true; qErr('');
+    try{
+      await db('DELETE', '/invites/' + c);
+      delete invites[c];
+      if (curQ === c){ curQ = ''; $a('qShow').hidden = true; }
+      renderInvites();
+      if (window.swLogShared) window.swLogShared('시연용 QR 끔 (이제 새로 들어올 수 없음)', 'sys');
+    }catch(err){ qErr(errMsg(err)); b.disabled = false; }
+  });
+
+  // ---------- 손님 입장 (QR) ----------
+  $a('gToLogin').onclick = () => { dropJoin(); showForms('login'); say(''); };
+  $a('fGuest').addEventListener('submit', e => { e.preventDefault(); const f = e.target;
+    busy(f, async () => {
+      if (!configured()) throw new Error('Firebase 웹 API 키가 아직 설정되지 않았습니다.');
+      const name = $a('gName').value.trim();
+      if (!name) throw new Error('이름을 입력해 주세요.');
+      // 익명 로그인 → QR 확인 → 손님으로 등록 (기간·시간 검사는 Firebase 규칙이 서버 시간으로 다시 함)
+      try{ setSess(await idt('signUp', { returnSecureToken: true })); }
+      catch(err){ if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(String(err.message))) throw new Error('Firebase 에서 익명 로그인이 꺼져 있습니다. 관리자에게 알려 주세요.'); throw err; }
+      try{
+        const inv = await db('GET', '/invites/' + JOIN);
+        if (!inv || !(+inv.mins > 0)) throw new Error('꺼진 QR 입니다. 관리자에게 새 QR 을 받아 주세요.');
+        try{ await db('PUT', '/users/' + sess.uid, { name, role: 'guest', invite: JOIN, mins: +inv.mins, at: { '.sv': 'timestamp' } }); }
+        catch(err){ throw new Error(/401/.test(String(err.message)) ? 'QR 입장 가능 시간이 지났습니다. 관리자에게 새 QR 을 받아 주세요.' : String(err.message)); }
+      }catch(err){
+        const tok = sess && sess.idToken; sess = null;
+        try{ localStorage.removeItem(LSK); }catch(_){}
+        if (tok) idt('delete', { idToken: tok }).catch(() => {});   // 쓰지 못한 익명 계정은 바로 지움
+        throw err;
+      }
+      try{ localStorage.setItem(GUSED + JOIN, '1'); }catch(_){}
+      dropJoin();
+      await enter();
+    });
+  });
 
   // ---------- 이벤트 ----------
   $a('atLogin').onclick = () => { showForms('login'); say(''); };
@@ -1337,7 +1558,16 @@ window.SWAuth = (function(){
   (async () => {
     let saved = null; try{ saved = JSON.parse(localStorage.getItem(LSK)); }catch(e){}
     if (!configured()){ showForms('login'); say('Firebase 웹 API 키가 아직 설정되지 않았습니다.'); return; }
-    if (!saved || !saved.refreshToken){ showForms('login'); return; }
+    if (!saved || !saved.refreshToken){
+      if (JOIN){
+        let used = false; try{ used = !!localStorage.getItem(GUSED + JOIN); }catch(e){}
+        if (used){ dropJoin(); showForms('login'); say('이 기기에서는 이 QR 이용 시간이 이미 끝났습니다.'); }
+        else { showForms('guest'); setTimeout(() => $a('gName').focus(), 50); }
+        return;
+      }
+      showForms('login'); return;
+    }
+    dropJoin();   // 이미 로그인된 기기면 QR 주소는 무시하고 원래 계정으로
     sess = { uid: saved.uid, email: saved.email, refreshToken: saved.refreshToken, idToken: '', exp: 0 };
     try{ await refresh(); await enter(); }
     catch(e){
@@ -1352,6 +1582,7 @@ window.SWAuth = (function(){
     ready,                                           // 승인된 회원으로 로그인되면 끝남
     token: () => (sess && sess.idToken) || '',
     isAdmin: () => !!(me && me.role === 'admin'),
+    isGuest: () => !!(me && me.role === 'guest'),
     name: () => (me && me.name) || '',
     loadUsers,
     onRefresh: f => onRefresh.push(f),
@@ -1636,6 +1867,7 @@ window.SWAuth = (function(){
   /* ---------- 탭 ---------- */
   function go(tab){
     if ((tab === 'settings' || tab === 'users' || tab === 'admin') && !SWAuth.isAdmin()) return;   // 관리자 전용 화면
+    if (tab === 'profile' && SWAuth.isGuest()) return;                                              // 시연 손님에게는 대상자 정보 숨김
     if (BOTH) tab = 'both';                 // 함께 보기: 나란히 화면만 (로그·설정은 방 하나를 골라서)
     else if (tab === 'both') tab = 'live';
     S.tab = tab;
@@ -2745,6 +2977,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
     liveUi(); render();
   }
   async function remoteCmd(cmd){
+    if (SWAuth.isGuest()){ log('시연 손님은 보기 전용이라 장치로 명령을 보내지 않습니다 (이 화면에서만 알람을 닫음)', 'sys'); return false; }
     try{
       const r = await fetch(fbPath(`/cmd/${FB.node}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
       if (r.ok) logShared(cmd === 'ACK' ? '보호자 확인 버튼 누름' : '낙상 테스트 시작 (실제 낙상 아님)', cmd === 'ACK' ? 'ok' : 'wn');
@@ -3228,7 +3461,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
     sendSetting('Z');
   }
   async function shareMute(m){
-    if (!SWAuth.token()) return;
+    if (!SWAuth.token() || SWAuth.isGuest()) return;   // 손님은 자기 화면 경보음만 바꿈
     SH.ownAt = Date.now();
     try{
       const r = await fetch(fbPath(`/shared/${FB.node}/mute`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) });
@@ -3238,7 +3471,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
   function shareTest(){
     const t = { by: SWAuth.name() || '관리자', at: Date.now() };
     SH.test = t; SH.ownAt = Date.now();
-    if (!SWAuth.token()) return;
+    if (!SWAuth.token() || SWAuth.isGuest()) return;
     fetch(fbPath(`/shared/${FB.node}/test`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(t) }).catch(() => {});
   }
   async function shareSave(patch, what){
@@ -3292,7 +3525,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
   // ---- 사람이 한 일 기록: logs/<노드> 에 남기고 모든 화면이 같은 기록을 봄 ----
   var LGS = { es: null };
   function logShared(msg, cls){
-    if (!SWAuth.token()){ log(msg, cls); return; }
+    if (!SWAuth.token() || SWAuth.isGuest()){ log(msg, cls); return; }
     const who = SWAuth.name();
     const body = { msg: msg + (who ? ` · ${who}` : ''), cls: cls || 'sys', by: who || null, ts: { '.sv': 'timestamp' } };
     fetch(fbPath(`/logs/${FB.node}`), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
