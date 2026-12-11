@@ -1086,7 +1086,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
     <p class="help" style="margin:0 0 12px">QR 을 찍은 사람은 승인 없이 이름만 넣고 <b>보기 전용 손님</b>으로 들어옵니다. 이용 시간이 지나면 자동으로 차단·탈퇴되고, QR 을 끄면 더 이상 새로 들어올 수 없습니다. 알람 확인·설정 변경·대상자 정보는 손님에게 보이지 않습니다.</p>
     <div class="qform">
       <div class="f"><label for="qMins">손님 이용 시간</label><select id="qMins"><option value="30">30분</option><option value="60" selected>1시간</option><option value="120">2시간</option></select></div>
-      <div class="f"><label for="qValid">QR 쓸 수 있는 기간</label><select id="qValid"><option value="today" selected>오늘 자정까지</option><option value="3">3시간</option><option value="24">24시간</option><option value="168">7일</option></select></div>
+      <div class="f"><label for="qValid">QR 쓸 수 있는 기간</label><select id="qValid"><option value="today" selected>오늘 자정까지</option><option value="3">3시간</option><option value="24">24시간</option><option value="168">7일</option><option value="forever">평생 (끌 때까지)</option></select></div>
       <button type="button" class="primary" id="qMake">QR 만들기</button>
     </div>
     <div class="qrbox" id="qShow" hidden style="margin-top:16px">
@@ -1403,6 +1403,9 @@ window.SWAuth = (function(){
     }
     renderInvites();
   }
+  // 평생 QR = 2100-01-01 까지 (직접 끌 때까지 계속 씀)
+  const Q_FOREVER = 4102444800000;
+  const qUntil = t => +t >= Q_FOREVER ? '평생 (끌 때까지)' : fmtT(t) + ' 까지';
   function renderInvites(){
     const codes = Object.keys(invites).sort((a, b) => ((invites[b] || {}).at || 0) - ((invites[a] || {}).at || 0));
     if (!codes.length){ $a('qBody').innerHTML = '<tr><td colspan="5" style="color:var(--mu)">만든 QR 이 없습니다.</td></tr>'; return; }
@@ -1411,7 +1414,7 @@ window.SWAuth = (function(){
       const n = Object.values(users).filter(u => u && u.invite === c && u.role === 'guest' && (+u.at || 0) + (+u.mins || 0) * 60000 > Date.now()).length;
       const b = (act, tx, cls) => `<button type="button" class="ghost ${cls || ''}" data-qa="${act}" data-q="${esc(c)}">${tx}</button>`;
       return `<tr><td style="font-family:var(--mono);font-size:12px">${esc(c.slice(0, 6))}…</td>`
-        + `<td>${live ? esc(fmtT(v.until)) + ' 까지' : '<span style="color:var(--mu)">끝남</span>'}</td><td>${esc(v.mins)}분</td><td>${n}명 이용 중</td>`
+        + `<td>${live ? esc(qUntil(v.until)) : '<span style="color:var(--mu)">끝남</span>'}</td><td>${esc(v.mins)}분</td><td>${n}명 이용 중</td>`
         + `<td class="acts">${live ? b('show', 'QR 보기', 'go') + b('off', '끄기', 'kick') : b('off', '지우기')}</td></tr>`;
     }).join('');
   }
@@ -1419,7 +1422,7 @@ window.SWAuth = (function(){
     const v = invites[c]; if (!v) return;
     curQ = c; const u = qUrl(c);
     $a('qShow').hidden = false; $a('qUrl').textContent = u;
-    $a('qInfo').textContent = `손님 ${v.mins}분 이용 · ${fmtT(v.until)} 까지 입장 가능`;
+    $a('qInfo').textContent = `손님 ${v.mins}분 이용 · ${qUntil(v.until)} 입장 가능`;
     $a('qImg').textContent = '만드는 중…';
     try{ $a('qImg').innerHTML = await qrSvg(u, 6); }catch(e){ $a('qImg').textContent = ''; qErr(errMsg(e)); }
   }
@@ -1429,6 +1432,7 @@ window.SWAuth = (function(){
       const mins = +$a('qMins').value, vv = $a('qValid').value;
       let until;
       if (vv === 'today'){ const d = new Date(); d.setHours(24, 0, 0, 0); until = d.getTime(); }
+      else if (vv === 'forever') until = Q_FOREVER;
       else until = Date.now() + (+vv) * 3600000;
       const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', r = new Uint8Array(12);
       crypto.getRandomValues(r);
@@ -1436,7 +1440,7 @@ window.SWAuth = (function(){
       await db('PUT', '/invites/' + c, { until, mins, by: sess.uid, at: { '.sv': 'timestamp' } });
       invites[c] = { until, mins, by: sess.uid, at: Date.now() };
       renderInvites(); await showQr(c);
-      if (window.swLogShared) window.swLogShared(`시연용 QR 생성 (손님 ${mins}분 이용, ${fmtT(until)} 까지 입장)`, 'sys');
+      if (window.swLogShared) window.swLogShared(`시연용 QR 생성 (손님 ${mins}분 이용, ${qUntil(until)} 입장)`, 'sys');
     }catch(e){ qErr(errMsg(e)); }
     finally{ b.disabled = false; }
   };
