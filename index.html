@@ -2471,21 +2471,29 @@ window.SWAuth = (function(){
     const W = map.width, H = map.height, d = DPR(), ctx = mx;
     if (!W || !H) return;
     sky(ctx, W, H, d);
-    const sc = Math.min(W/(ROOM*1.75), H/(ROOM*1.25)), ccx = W/2, ccy = H*0.6;
+    // 3D 도 2D 처럼 레이더 감지 범위만 보여줌 (한 변 = viewSpan(), 설치 높이에 따라 바뀜). 높이(천장)까지 화면에 들어오게 크기 맞춤
+    const span = viewSpan(), v0 = ROOM/2 - span/2, v1 = v0 + span, instH = +C.inst || RADAR_H;
+    const cl = v => Math.max(v0, Math.min(v1, v));   // 범위 밖 좌표는 가장자리로
+    const sc = Math.min((W - 90*d)/(span*1.75), (H - 50*d)/(span + instH*0.9)), ccx = W/2, ccy = H - 22*d - span*0.5*sc;
     const cs = Math.cos(S.yaw), sn = Math.sin(S.yaw);
     const Pt = (x,y,z) => { const X = x-ROOM/2, Y = y-ROOM/2, xr = X*cs - Y*sn, yr = X*sn + Y*cs; return [ccx + (xr-yr)*0.866*sc, ccy + (xr+yr)*0.5*sc - z*sc*0.9]; };
     const ln = (a,b) => { ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); };
-    for (let i=0;i<=10;i++){ const v = i*0.5, maj = i%2 === 0;
-      let a = Pt(v,0,0), b = Pt(v,ROOM,0); neonLine(ctx,a[0],a[1],b[0],b[1],maj,d);
-      a = Pt(0,v,0); b = Pt(ROOM,v,0); neonLine(ctx,a[0],a[1],b[0],b[1],maj,d); }
-    const c4 = [[0,0],[ROOM,0],[ROOM,ROOM],[0,ROOM]];
+    for (let i=0, n=Math.floor(span/0.5+1e-6); i<=n; i++){ const v = v0 + i*0.5, maj = i%2 === 0;
+      let a = Pt(v,v0,0), b = Pt(v,v1,0); neonLine(ctx,a[0],a[1],b[0],b[1],maj,d);
+      a = Pt(v0,v,0); b = Pt(v1,v,0); neonLine(ctx,a[0],a[1],b[0],b[1],maj,d); }
+    const c4 = [[v0,v0],[v1,v0],[v1,v1],[v0,v1]];
     ctx.shadowColor = COL.teal; ctx.shadowBlur = 12*d; ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 2*d;
     c4.forEach((c,i) => { const n = c4[(i+1)%4]; ln(Pt(c[0],c[1],0), Pt(n[0],n[1],0)); }); ctx.shadowBlur = 0;
     const sp = Pt(ROOM/2, ROOM/2, C.inst);
     ctx.strokeStyle = 'rgba(45,212,191,.16)'; ctx.lineWidth = d; c4.forEach(c => ln(sp, Pt(c[0],c[1],0)));
     ctx.shadowColor = COL.teal; ctx.shadowBlur = 12*d; ctx.fillStyle = '#5EEAD4'; ctx.beginPath(); ctx.arc(sp[0],sp[1],4.5*d,0,Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
     ctx.fillStyle = '#99F6E4'; ctx.font = `600 ${11*d}px "Noto Sans KR",sans-serif`; ctx.fillText(`레이더 ${C.inst}m`, sp[0] + 9*d, sp[1]);
-    allZones().forEach(z => {
+    ctx.fillStyle = '#99F6E4'; ctx.font = `600 ${10*d}px "JetBrains Mono",monospace`; ctx.textAlign = 'end';
+    ctx.fillText(`${span.toFixed(1)}m × ${span.toFixed(1)}m`, W - 12*d, 18*d); ctx.textAlign = 'start';
+    allZones().forEach(z0 => {
+      const zx0 = cl(z0.x), zy0 = cl(z0.y), zx1 = cl(z0.x + z0.w), zy1 = cl(z0.y + z0.h);
+      if (zx1 - zx0 < 0.05 || zy1 - zy0 < 0.05) return;   // 범위 밖 구역은 안 그림
+      const z = Object.assign({}, z0, { x:zx0, y:zy0, w:zx1-zx0, h:zy1-zy0 });
       const b = [[z.x,z.y],[z.x+z.w,z.y],[z.x+z.w,z.y+z.h],[z.x,z.y+z.h]];
       ctx.fillStyle = 'rgba(16,185,129,.18)'; ctx.beginPath();
       b.forEach((p,i) => { const q = Pt(p[0],p[1],z.hgt); i ? ctx.lineTo(q[0],q[1]) : ctx.moveTo(q[0],q[1]); }); ctx.closePath(); ctx.fill();
@@ -2495,16 +2503,17 @@ window.SWAuth = (function(){
       const t = Pt(z.x+z.w/2, z.y+z.h/2, z.hgt);
       ctx.fillStyle = '#A7F3D0'; ctx.font = `700 ${12*d}px "Noto Sans KR",sans-serif`; ctx.textAlign = 'center'; ctx.fillText((z.custom ? '예외 · ' : '안전지대 · ') + z.name, t[0], t[1] + 4*d); ctx.textAlign = 'start';
     });
-    ctx.strokeStyle = 'rgba(165,180,252,.7)'; ctx.lineWidth = 1.2*d; ln(Pt(0,0,0), Pt(0,0,2.5));
+    const zTop = Math.max(0.5, Math.floor((instH - 0.05) * 2) / 2);   // 높이 눈금: 천장 바로 아래까지
+    ctx.strokeStyle = 'rgba(165,180,252,.7)'; ctx.lineWidth = 1.2*d; ln(Pt(v0,v0,0), Pt(v0,v0,zTop));
     ctx.fillStyle = '#C7D2FE'; ctx.font = `600 ${10*d}px "JetBrains Mono",monospace`;
-    for (let h=0.5; h<=2.5; h+=0.5){ const q = Pt(0,0,h); ln([q[0]-5*d,q[1]],[q[0]+5*d,q[1]]); ctx.fillText(h.toFixed(1)+'m', q[0]-40*d, q[1]+4*d); }
-    const col = pc(), base = Pt(S.x,S.y,0), top = Pt(S.x,S.y,S.z);
+    for (let h=0.5; h<=zTop+1e-6; h+=0.5){ const q = Pt(v0,v0,h); ln([q[0]-5*d,q[1]],[q[0]+5*d,q[1]]); ctx.fillText(h.toFixed(1)+'m', q[0]-40*d, q[1]+4*d); }
+    const col = pc(), base = Pt(cl(S.x),cl(S.y),0), top = Pt(cl(S.x),cl(S.y),S.z);
     if (!seen()) return;
     const sh = ctx.createRadialGradient(base[0],base[1],0,base[0],base[1],22*d); sh.addColorStop(0,col+'66'); sh.addColorStop(1,col+'00');
     ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(base[0],base[1],22*d,11*d,0,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = 3*d; ctx.shadowColor = col; ctx.shadowBlur = 14*d; ln(base, top); ctx.shadowBlur = 0;
     glowDot(ctx, top[0], top[1], col, 7*d, d, false);
-    ctx.setLineDash([3*d,4*d]); ctx.strokeStyle = 'rgba(165,180,252,.5)'; ctx.lineWidth = d; ln(top, Pt(0,0,S.z)); ctx.setLineDash([]);
+    ctx.setLineDash([3*d,4*d]); ctx.strokeStyle = 'rgba(165,180,252,.5)'; ctx.lineWidth = d; ln(top, Pt(v0,v0,S.z)); ctx.setLineDash([]);
     tag(ctx, REAL ? (zLive() ? `Z ${LIVE.z.v.toFixed(2)}m (실측)` : (S.mode === 'normal' ? '재실 감지' : '낙상 신호')) : `Z ${S.z.toFixed(2)}m`, top[0] + 16*d, top[1] - 10*d, col, d);
   }
 
