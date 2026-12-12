@@ -451,6 +451,14 @@ html.embed body{background:transparent}
 .map.editing{border-color:#2DD4BF;box-shadow:0 0 0 2px rgba(45,212,191,.6),0 0 30px -6px rgba(45,212,191,.7)}
 .editbadge{position:absolute;top:12px;right:12px;display:none;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:rgba(20,184,166,.22);border:1px solid #2DD4BF;color:#99F6E4;font-size:12px;font-weight:800}
 .map.editing .editbadge{display:flex}
+.fscan{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;border-radius:12px;background:rgba(2,6,23,.95);border:1px solid rgba(251,191,36,.65);color:#E2E8F0;font-size:13px;line-height:1.6;box-shadow:0 14px 34px -12px rgba(0,0,0,.85)}
+.fscan[hidden]{display:none}
+.fscan .t{display:block;font-size:15px;color:#FDE68A;margin-bottom:4px}
+.fscan p{margin:4px 0 0}
+.fscan b{color:#fff}
+.fscan.ok{border-color:rgba(52,211,153,.7)}.fscan.ok .t{color:#6EE7B7}
+.fscan.bad{border-color:rgba(244,63,94,.7)}.fscan.bad .t{color:#FDA4AF}
+.fscan .zbtn{margin-top:10px}
 .zlist{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .zchip{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:rgba(16,185,129,.14);border:1px solid rgba(52,211,153,.4);color:#A7F3D0}
 .zchip.custom{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.5);color:#99F6E4}
@@ -791,6 +799,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
             </div>
             <button type="button" class="zbtn rst adm-only" id="zReset" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>구역 초기화</button>
             <button type="button" class="zbtn adm-only" id="pCal" title="레이더 바로 아래에 서서 누르면 그 자리가 지도 가운데가 됩니다">가운데 맞추기</button>
+            <button type="button" class="zbtn adm-only" id="fScan" title="방을 비운 채 누르면 약 2분 동안 가구 위치를 찾아 기억합니다 (가구에서 튀는 위치 값을 뺌)">가구 탐색</button>
             <button type="button" class="zbtn adm-only" id="pFlipY" aria-pressed="false" title="앞뒤 방향이 반대로 보이면 누르세요">앞뒤 반전</button>
             <button type="button" class="zbtn adm-only" id="pFlipX" aria-pressed="false" title="좌우 방향이 반대로 보이면 누르세요">좌우 반전</button>
             <button type="button" class="zbtn adm-only" id="zEdit" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg><span id="zEditTx">예외 구역 편집</span></button>
@@ -798,6 +807,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
         </div>
         <div class="map" id="mapBox">
           <canvas id="map" tabindex="0" aria-label="레이더 맵"></canvas>
+          <div class="fscan" id="fscan" role="status" aria-live="polite" hidden></div>
           <div class="coord">
             <div class="lb">실측 위치 · 높이</div>
             <div class="r"><span>X 좌우</span><span id="cx">—</span></div>
@@ -1736,7 +1746,7 @@ window.SWAuth = (function(){
     if (i.ts == null || i.ts !== PB.lastTs){
       PB.lastTs = i.ts;
       if (!LIVE.pos || now - LIVE.pos.at > 3000) PB.buf.length = 0;   // 오래 끊겼다 다시 잡히면 예전 값 버리기
-      const add = (t, x, y) => { if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y }); POSRAW.push([x, y, t]); } };
+      const add = (t, x, y) => { if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y }); POSRAW.push([x, y, t]); if (FS.phase === 'run' && LIVE.present !== true) FS.pts.push([x, y, t]); } };   // FS: 가구 탐색 중이면 빈방 값 모으기
       if (Array.isArray(i.ps) && i.ps.length) i.ps.forEach(s => add(now - (+s[0]), +s[1], +s[2]));
       else add(now, +i.px, +i.py);
       PB.buf.sort((a,b) => a.t - b.t);
@@ -1752,8 +1762,24 @@ window.SWAuth = (function(){
     // 사람만 고르기: 레이더가 사람과 주변 물건을 번갈아 잡음. 같은 순간의 높이가
     // 걸러진 높이(사람 머리 쪽)보다 0.3m 넘게 낮으면 물건 쪽 값으로 보고 위치에서도 뺌
     const zAtT = t => { let best = null, bd = 80; ZB.buf.forEach(e => { const d = Math.abs(e.t - t); if (d < bd){ bd = d; best = e; } }); return best; };
-    const K = PB.buf.filter(p => { const e = zAtT(p.t); return !e || e.f == null || e.z >= e.f - 0.3; });
+    let K = PB.buf.filter(p => { const e = zAtT(p.t); return !e || e.f == null || e.z >= e.f - 0.3; });
     if (!K.length) return;
+    // 직전에 화면에 그린 위치 (가운데 기준 m). 3초 넘게 끊겼으면 모름
+    const prev = LIVE.pos && now - LIVE.pos.at < 3000 ? [LIVE.pos.vx, -LIVE.pos.vy] : null;
+    // 가구 거르기: [가구 탐색]으로 기억한 자리에서 오는 값은 사람 위치에서 뺌 (화면 표시만 · 낙상 판정은 보드가 따로 함)
+    //  · 사람 잠금: 걸어 와서 가구 자리(의자 등)에 들어가면 그 자리는 계속 사람으로 봄 → 1m 넘게 벗어나거나 재실 없음이면 풂
+    const FU = furnList().map(f => { const m = mapXY({ x: f[0], y: f[1] }); return { x: m[0], y: m[1], r: f[2] }; });
+    if (FU.length){
+      if (LIVE.present === false) PB.lock = -1;
+      if (prev){
+        const near = FU.findIndex(f => Math.hypot(prev[0] - f.x, prev[1] - f.y) < f.r + 0.3);
+        if (near >= 0) PB.lock = near;
+        else if (PB.lock >= 0 && (!FU[PB.lock] || Math.hypot(prev[0] - FU[PB.lock].x, prev[1] - FU[PB.lock].y) > FU[PB.lock].r + 1.0)) PB.lock = -1;
+      }
+      const K2 = K.filter(p => { const m = mapXY(p), j = FU.findIndex(f => Math.hypot(m[0] - f.x, m[1] - f.y) < f.r); return j < 0 || j === PB.lock; });
+      if (K2.length) K = K2;
+      else if (prev) return;   // 가구 자리 값만 왔음 → 마지막 위치 그대로 (처음 연결이라 위치를 모르면 그 값이라도 씀)
+    }
     const med = (lo, hi) => {   // lo~hi 시각 사이 값들의 중앙값 (튀는 값 무시)
       const s = K.filter(p => p.t >= lo && p.t <= hi).map(mapXY);
       if (!s.length) return null;
@@ -1773,16 +1799,140 @@ window.SWAuth = (function(){
         const sp = Math.hypot(v[0], v[1]); if (sp > 1.2) v = [v[0] * 1.2 / sp, v[1] * 1.2 / sp];
       }
     }
+    // 누워 있음: 높이(걸러진 값)가 0.7m 아래로 2초 넘게. 누우면 레이더가 머리·몸통·다리를 번갈아 잡아서 위치가 수십 cm 튐
+    const zf = zLive() ? LIVE.z.v : null;
+    if (zf != null && zf < 0.7){ if (!PB.lowSince) PB.lowSince = now; } else PB.lowSince = 0;
+    const lying = !!PB.lowSince && now - PB.lowSince > 2000;
+    if (lying){
+      v = [0, 0];
+      let pts = K.filter(p => p.t >= tn - 5000).map(mapXY);
+      if (prev){ const nb = pts.filter(p => Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 1.5); if (nb.length >= 3) pts = nb; }   // 경로: 직전 자리 1.5m 안 값 우선
+      const c = lyingCenter(pts, prev); if (c) cur = c;
+    }
     // 가만히 있을 때: 레이더 값이 ±5~10cm 흔들림 (11-16 측정) → 최근 1.5초 중앙값을 쓰고, 12cm 안쪽 변화는 무시
+    // 누워 있을 때: 40cm 안쪽 변화는 무시하고, 더 크게 바뀐 자리는 2초 넘게 이어질 때만 옮김
     if (!v[0] && !v[1]){
-      const still = med(tn - 1500, tn); if (still) cur = still;
-      if (LIVE.pos && now - LIVE.pos.at < 3000 && Math.hypot(cur[0] - LIVE.pos.vx, -cur[1] - LIVE.pos.vy) < 0.12) cur = [LIVE.pos.vx, -LIVE.pos.vy];
+      if (!lying){ const still = med(tn - 1500, tn); if (still) cur = still; }
+      if (prev){
+        const dd = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+        if (dd < (lying ? 0.4 : 0.12)){ cur = prev; PB.cand = null; }
+        else if (lying){
+          if (!PB.cand || Math.hypot(cur[0] - PB.cand.p[0], cur[1] - PB.cand.p[1]) > 0.3) PB.cand = { p: cur, at: now };
+          if (now - PB.cand.at < 2000) cur = prev; else PB.cand = null;
+        }
+      }
     }
     const cl = val => Math.max(0.15, Math.min(ROOM - 0.15, val));
     PB.v = v; PB.tn = tn;
     LIVE.pos = { x: cl(ROOM/2 + cur[0]), y: cl(ROOM/2 + cur[1]), rx: +i.px, ry: +i.py, vx: cur[0], vy: -cur[1], z: i.pz != null ? toFloor(i.pz) : null, n: i.pn || 1, at: now };
   }
-  const PB = { buf: [], lastTs: null, v: [0, 0], tn: 0 };
+  const PB = { buf: [], lastTs: null, v: [0, 0], tn: 0, lock: -1, lowSince: 0, cand: null };
+  // 누운 사람 위치: 최근 5초 값을 두 무리로 나눠서
+  //  · 두 무리가 0.5~2m 떨어짐(사람 키) → 머리·다리로 보고 가운데
+  //  · 2m 넘게 떨어짐 → 한쪽은 가구·반사 → 직전 자리에 가까운 쪽 (모르면 값이 많은 쪽)
+  //  · 0.5m 안이거나 한쪽 값이 너무 적음 → 많은 쪽 중앙값
+  function lyingCenter(pts, prev){
+    if (!pts.length) return null;
+    const medP = a => { const m = k => { const v = a.map(p => p[k]).sort((x, y) => x - y); return v[v.length >> 1]; }; return [m(0), m(1)]; };
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pts.length < 4) return medP(pts);
+    let A = pts[0], B = pts[0], far = -1;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++){ const dd = dist(pts[i], pts[j]); if (dd > far){ far = dd; A = pts[i]; B = pts[j]; } }
+    let ga = [], gb = [];
+    for (let it = 0; it < 6; it++){
+      ga = []; gb = [];
+      pts.forEach(p => (dist(p, A) <= dist(p, B) ? ga : gb).push(p));
+      if (!ga.length || !gb.length) return medP(pts);
+      A = medP(ga); B = medP(gb);
+    }
+    const d = dist(A, B), minN = Math.max(2, pts.length * 0.2);
+    if (d < 0.5) return medP(pts);
+    if (ga.length < minN || gb.length < minN) return ga.length >= gb.length ? A : B;
+    if (d <= 2.0) return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    if (prev) return dist(A, prev) <= dist(B, prev) ? A : B;
+    return ga.length >= gb.length ? A : B;
+  }
+  // ---- 가구 탐색: 방을 비운 채 2분 동안 계속 같은 자리에서 잡히는 값 = 가구·반사 → 기억 (레이더 좌표 [x, y, 반경]) ----
+  //  사람을 가구로 기억하지 않도록, 평소 작동 중에는 절대 새로 기억하지 않고 이 탐색 때만 기억함
+  const FS = { phase: '', pts: [], t0: 0, runAt: 0, presentMs: 0, last: 0, timer: null, hideT: null };
+  const FS_WAIT = 20000, FS_RUN = 120000;
+  const furnList = () => { const f = LS_get('furn'); return Array.isArray(f) ? f.filter(a => Array.isArray(a) && a.length >= 3 && a.every(isFinite)).map(a => a.map(Number)) : []; };
+  function mapRaw(x, y){   // setPos 의 mapXY 와 같은 계산 (레이더 좌표 → 방 좌표)
+    const off = LS_get('posOff') || [0, 0];
+    const fx = LS_get('flipX') ? -1 : 1, fy = LS_get('flipY') ? 1 : -1, sw = LS_get('swapXY');
+    let ax = (x - off[0]) * fx, ay = (y - off[1]) * fy; if (sw){ const t = ax; ax = ay; ay = t; }
+    return [ROOM / 2 + ax, ROOM / 2 + ay];
+  }
+  function furnFind(pts){
+    const CELL = 0.2, cells = new Map(), nWin = Math.ceil(FS_RUN / 10000);
+    pts.forEach(([x, y, t]) => {
+      const k = Math.round(x / CELL) + ',' + Math.round(y / CELL);
+      if (!cells.has(k)) cells.set(k, { x: 0, y: 0, n: 0, w: new Set() });
+      const c = cells.get(k); c.x += x; c.y += y; c.n++; c.w.add(Math.floor((t - FS.runAt) / 10000));
+    });
+    // 탐색 시간의 40% 넘게(10초 칸 기준) 계속 잡힌 칸만 가구 후보
+    const keep = new Map([...cells].filter(([, c]) => c.w.size >= Math.max(3, nWin * 0.4)));
+    const out = [], seenK = new Set();
+    keep.forEach((c, k) => {
+      if (seenK.has(k)) return;
+      const grp = [], st = [k]; seenK.add(k);
+      while (st.length){
+        const q = st.pop(); grp.push(keep.get(q));
+        const [i, j] = q.split(',').map(Number);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++){ const nk2 = (i + a) + ',' + (j + b); if (keep.has(nk2) && !seenK.has(nk2)){ seenK.add(nk2); st.push(nk2); } }
+      }
+      const n = grp.reduce((s, g) => s + g.n, 0);
+      const cx = grp.reduce((s, g) => s + g.x, 0) / n, cy = grp.reduce((s, g) => s + g.y, 0) / n;
+      const r = Math.max(0.3, Math.min(1.0, Math.max(...grp.map(g => Math.hypot(g.x / g.n - cx, g.y / g.n - cy))) + 0.25));   // 조금 움직여도(모니터 등) 안쪽이게 여유
+      out.push({ v: [+cx.toFixed(2), +cy.toFixed(2), +r.toFixed(2)], n });
+    });
+    return out.sort((a, b) => b.n - a.n).slice(0, 8).map(o => o.v);
+  }
+  function fsShow(cls, title, body, btn){
+    const el = $('fscan'); if (!el) return;
+    el.className = 'fscan' + (cls ? ' ' + cls : '');
+    el.innerHTML = `<b class="t">${title}</b>${body}${btn ? `<div><button type="button" class="zbtn" id="fscanBtn">${btn}</button></div>` : ''}`;
+    el.hidden = false;
+    const b = $('fscanBtn'); if (b) b.onclick = () => { if (FS.phase) fsStop(); else el.hidden = true; };
+  }
+  const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function fsStop(msg){
+    clearInterval(FS.timer); FS.timer = null; FS.phase = ''; FS.pts = [];
+    if (msg) fsShow('bad', msg[0], msg[1], '닫기'); else { $('fscan').hidden = true; log('가구 탐색 취소', 'sys'); }
+  }
+  function fsTick(){
+    const now = Date.now(), dt = now - (FS.last || now); FS.last = now;
+    if (FB.node !== FS.node){ fsStop(['가구 탐색 중단 — 다른 방으로 바뀌었습니다', '<p>탐색할 방을 고른 뒤 다시 시도해 주세요.</p>']); return; }
+    if (!LIVE.src){ fsStop(['가구 탐색 중단 — 레이더 연결이 끊겼습니다', '<p>레이더가 연결된 상태에서 다시 시도해 주세요.</p>']); return; }
+    if (S.mode !== 'normal'){ fsStop(['가구 탐색 중단 — 낙상 신호가 있습니다', '<p>낙상 확인이 끝난 뒤 다시 시도해 주세요.</p>']); return; }
+    const range = '<p>레이더 바로 아래 기준 <b>반경 약 2m</b>가 낙상 감지 범위이고, 사람은 <b>최대 6m</b>까지 감지됩니다. 가능하면 <b>방 밖으로 나가 문을 닫아</b> 주세요.</p>';
+    if (FS.phase === 'wait'){
+      const left = FS.t0 + FS_WAIT - now;
+      if (left <= 0){ FS.phase = 'run'; FS.runAt = now; FS.pts = []; FS.presentMs = 0; }
+      else fsShow('', `가구 탐색 준비 중 — ${mmss(left)} 뒤 시작`, '<p><b>감지 범위 밖으로 이동해 주세요.</b></p>' + range, '취소');
+      return;
+    }
+    if (LIVE.present === true) FS.presentMs += dt;
+    if (FS.presentMs > 8000){ fsStop(['가구 탐색 중단 — 방에 사람이 감지되었습니다', '<p>사람을 가구로 기억하지 않도록 멈췄습니다. 감지 범위 밖으로 나간 뒤 다시 시도해 주세요.</p>']); logShared('가구 탐색 중단 (사람 감지)', 'wn'); return; }
+    const left = FS.runAt + FS_RUN - now;
+    if (left > 0){ fsShow('', `가구를 탐색하고 있습니다 — 남은 시간 ${mmss(left)}`, '<p><b>방에 들어오지 마세요.</b> 탐색이 끝나면 자동으로 정상 작동합니다.</p>' + range, '취소'); return; }
+    const f = furnFind(FS.pts), n = f.length, got = FS.pts.length;
+    clearInterval(FS.timer); FS.timer = null; FS.phase = ''; FS.pts = [];
+    LS_set('furn', n ? f : null); PB.lock = -1;
+    shareSave({ furn: n ? f : null }, '가구 위치');
+    logShared(`가구 탐색 완료: ${n}곳 기억 (빈방 위치 값 ${got}개)`, 'sys');
+    fsShow('ok', n ? `가구 탐색 완료 — 가구 ${n}곳을 기억했습니다` : '가구 탐색 완료 — 계속 잡히는 가구가 없었습니다', `<p>정상 작동합니다.${n ? ' 지도에 회색 원으로 표시되며, 그 자리에서 튀는 위치 값은 사람 위치에서 뺍니다. 가구를 옮기면 [가구 탐색]을 다시 눌러 주세요.' : ' 빈방에서 레이더가 가구를 잡지 않았다는 뜻입니다.'}</p>`, '닫기');
+    clearTimeout(FS.hideT); FS.hideT = setTimeout(() => { if (!FS.phase) $('fscan').hidden = true; }, 15000);
+  }
+  function fsStart(){
+    if (FS.phase) return;
+    if (!LIVE.src){ log('레이더가 연결되어 있어야 가구 탐색을 할 수 있습니다', 'wn'); return; }
+    const old = furnList().length;
+    if (old && !confirm(`기억한 가구 ${old}곳을 지우고 다시 탐색할까요? (약 2분 20초)`)) return;
+    FS.phase = 'wait'; FS.t0 = Date.now(); FS.last = 0; FS.pts = []; FS.node = FB.node;
+    logShared('가구 탐색 시작', 'sys');
+    fsTick(); FS.timer = setInterval(fsTick, 500);
+  }
   // 화면에 그릴 위치: 마지막 값 + 움직이던 방향으로 조금 앞서 (전송 지연만큼, 최대 0.45초)
   function posAhead(){
     const p = LIVE.pos; if (!p) return null;
@@ -2182,6 +2332,7 @@ window.SWAuth = (function(){
     shareSave({ posOff: [med(0), med(1)] }, '가운데 맞추기');
     logShared(`가운데 맞춤: 레이더 값 X ${med(0)}m, Y ${med(1)}m 을 가운데로`, 'sys');
   };
+  $('fScan').onclick = fsStart;
   $('zReset').onclick = () => { customZones = []; store.set('sw-zones', customZones); renderZones(); shareSave({ zones: null }, '예외 구역 초기화'); logShared('사용자 지정 예외 구역 전체 초기화', 'wn'); };
   function renderZones(){
     $('zlist').innerHTML = allZones().map(z => `<span class="zchip${z.custom ? ' custom' : ''}">${z.custom ? '예외' : '안전지대'} · ${esc(z.name)} <small>${z.w.toFixed(1)}×${z.h.toFixed(1)}m</small></span>`).join('') || '<span class="zchip">예외 구역 없음 · 지도에서 직접 그려 주세요</span>';
@@ -2250,6 +2401,14 @@ window.SWAuth = (function(){
       ctx.shadowColor = z.custom ? COL.teal : COL.em; ctx.shadowBlur = 10*d; ctx.strokeStyle = z.custom ? '#5EEAD4' : '#6EE7B7'; ctx.lineWidth = 1.6*d; ctx.setLineDash([7*d,4*d]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]); ctx.shadowBlur = 0;
       ctx.fillStyle = z.custom ? '#99F6E4' : '#A7F3D0'; ctx.font = `700 ${12*d}px "Noto Sans KR",sans-serif`;
       ctx.fillText(`${z.custom ? '예외 구역' : '안전지대'} · ${z.name}`, x + 8*d, y + 18*d);
+    });
+    furnList().forEach((f, i) => {   // 가구 탐색으로 기억한 자리 (회색 원)
+      const m = mapRaw(f[0], f[1]), [x, y] = Pt(m[0], m[1]), lk = i === PB.lock;
+      ctx.setLineDash([5*d, 4*d]); ctx.lineWidth = 1.4*d;
+      ctx.fillStyle = lk ? 'rgba(52,211,153,.12)' : 'rgba(148,163,184,.14)'; ctx.strokeStyle = lk ? 'rgba(110,231,183,.8)' : 'rgba(148,163,184,.75)';
+      ctx.beginPath(); ctx.arc(x, y, f[2]*g.k, 0, Math.PI*2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = lk ? '#A7F3D0' : '#CBD5E1'; ctx.font = `600 ${11*d}px "Noto Sans KR",sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(lk ? '가구 · 사람 있음' : '가구', x, y + 4*d); ctx.textAlign = 'start';
     });
     if (!reduce){
       ctx.save(); ctx.beginPath(); ctx.rect(g.ox,g.oy,g.s,g.s); ctx.clip();
@@ -3381,7 +3540,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
 
   // ---- 공유 설정: 예외 구역 + 지도 보정(가운데 맞추기·반전)을 Firebase shared/<노드> 에 두고 ----
   // ---- 누가 바꾸든 모든 화면에 실시간으로 반영 (예전엔 브라우저마다 따로 저장) ----
-  const SH_KEYS = ['posOff', 'flipX', 'flipY', 'swapXY'];
+  const SH_KEYS = ['posOff', 'flipX', 'flipY', 'swapXY', 'furn'];   // furn: 가구 탐색으로 기억한 자리
   var SH = { es: null, first: true, test: null };   // var: 위쪽 liveUi 가 먼저 불려도 안전하게
   // 대상자 정보·비상연락처는 방마다가 아니라 한 곳(센서1 칸 shared/<센서1>/profile)에 저장 → 거실·큰방 화면·보호자 앱·긴급 문자가 모두 같은 정보
   const PROFILE_NODE = NODES[0].id;
