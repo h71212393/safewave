@@ -1059,7 +1059,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
     <section class="glass panel" aria-labelledby="hDet">
       <div class="ph"><div class="tt"><div class="ico" style="background:rgba(45,212,191,.16);color:#2DD4BF;border:1px solid rgba(45,212,191,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg></div><div><h3 id="hDet">감지 설정</h3><p>레이더 설치 및 낙상 판정 기준</p></div></div></div>
       <div class="fields">
-        <div class="f full"><label for="sInst">레이더 설치 높이 (수동)</label><div class="range"><input type="range" id="sInst" min="1.8" max="4.0" step="0.05"><output id="oInst" for="sInst"></output></div><span class="help">바닥에서 레이더까지 높이. 저장하면 보드·레이더에 바로 적용됩니다 <span id="instBoard"></span></span></div>
+        <div class="f full"><label for="sInst">레이더 설치 높이 (수동)</label><div class="range"><input type="range" id="sInst" min="1.8" max="3.0" step="0.05"><output id="oInst" for="sInst"></output></div><span class="help">바닥에서 레이더까지 높이. 저장하면 보드·레이더에 바로 적용됩니다 <span id="instBoard"></span></span></div>
         <div class="f full calbox">
           <label for="calH">설치 높이 자동 측정</label>
           <div class="calrow">
@@ -2280,11 +2280,18 @@ window.SWAuth = (function(){
   function fitAll(){ fit(map); fit(chart); }
   addEventListener('resize', fitAll);
   if ('ResizeObserver' in window){ const ro = new ResizeObserver(fitAll); ro.observe(map); ro.observe(chart); }
-  const g2 = () => { const W = map.width, H = map.height, m = 26*(DPR()), s = Math.min(W-m*2, H-m*2); return { ox:(W-s)/2, oy:(H-s)/2, s, k:s/ROOM }; };
+  // 2D 지도는 레이더 감지 범위만 확대해서 보여줌 (레이더 바로 아래가 가운데)
+  //  한 변 = (설치 높이 − 0.3) × 1.304 → 2.2m: 2.5m, 2.6m: 3.0m, 3.0m: 3.5m (MR60FDA2 스펙 2.6m → 3m × 3m 에 맞춤, 1.5~3.5m 로 제한)
+  const viewSpan = () => Math.max(1.5, Math.min(3.5, ((+C.inst || RADAR_H) - 0.3) * 1.304));
+  const g2 = () => {
+    const W = map.width, H = map.height, m = 26*(DPR()), s = Math.min(W-m*2, H-m*2), span = viewSpan(), v0 = ROOM/2 - span/2, k = s/span;
+    const fx = (W-s)/2, fy = (H-s)/2;   // fx, fy, s: 화면 속 지도 틀 / ox, oy, k: 방 좌표 → 화면 좌표
+    return { fx, fy, s, k, span, v0, ox: fx - v0*k, oy: fy - v0*k };
+  };
 
   let drag = null, editing = false, zdraw = null, pendingZone = null;
   const toRoom = e => { const r = map.getBoundingClientRect(), d = DPR(), g = g2(); return [((e.clientX-r.left)*d - g.ox)/g.k, ((e.clientY-r.top)*d - g.oy)/g.k]; };
-  const clampR = v => Math.max(0, Math.min(ROOM, v));
+  const clampR = v => { const g = g2(); return Math.max(g.v0, Math.min(g.v0 + g.span, v)); };
   map.addEventListener('pointerdown', e => {
     if (S.view === '3d'){ drag = { x:e.clientX, yaw:S.yaw }; try{ map.setPointerCapture(e.pointerId); }catch(_){} return; }
     const [x, y] = toRoom(e);
@@ -2404,14 +2411,13 @@ window.SWAuth = (function(){
     if (!W || !H) return;
     const Pt = (x,y) => [g.ox + x*g.k, g.oy + y*g.k];
     sky(ctx, W, H, d);
-    for (let i=0;i<=10;i++){ const v = i*0.5*g.k, maj = i%2 === 0; neonLine(ctx, g.ox+v, g.oy, g.ox+v, g.oy+g.s, maj, d); neonLine(ctx, g.ox, g.oy+v, g.ox+g.s, g.oy+v, maj, d); }
-    ctx.shadowColor = COL.teal; ctx.shadowBlur = 14*d; ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 2*d; ctx.strokeRect(g.ox, g.oy, g.s, g.s); ctx.shadowBlur = 0;
+    for (let i=0, n=Math.floor(g.span/0.5+1e-6); i<=n; i++){ const v = i*0.5*g.k, maj = i%2 === 0; neonLine(ctx, g.fx+v, g.fy, g.fx+v, g.fy+g.s, maj, d); neonLine(ctx, g.fx, g.fy+v, g.fx+g.s, g.fy+v, maj, d); }
+    ctx.shadowColor = COL.teal; ctx.shadowBlur = 14*d; ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 2*d; ctx.strokeRect(g.fx, g.fy, g.s, g.s); ctx.shadowBlur = 0;
     ctx.fillStyle = '#99F6E4'; ctx.font = `600 ${10*d}px "JetBrains Mono",monospace`;
-    for (let i=1;i<=5;i++) ctx.fillText(i+'m', g.ox + i*g.k - 20*d, g.oy + g.s - 6*d);
+    for (let i=1; i<=Math.floor(g.span+1e-6); i++) if (g.span - i > 0.3) ctx.fillText(i+'m', g.fx + i*g.k - 20*d, g.fy + g.s - 6*d);
+    ctx.textAlign = 'end'; ctx.fillText(`${g.span.toFixed(1)}m × ${g.span.toFixed(1)}m`, g.fx + g.s - 8*d, g.fy + 16*d); ctx.textAlign = 'start';
     const [sx, sy] = Pt(ROOM/2, ROOM/2);
-    ctx.setLineDash([4*d,6*d]); ctx.strokeStyle = 'rgba(52,211,153,.32)'; ctx.lineWidth = d;
-    for (let r=1;r<=3;r++){ ctx.beginPath(); ctx.arc(sx,sy,r*g.k,0,Math.PI*2); ctx.stroke(); }
-    ctx.setLineDash([]);
+    ctx.save(); ctx.beginPath(); ctx.rect(g.fx, g.fy, g.s, g.s); ctx.clip();   // 감지 범위 밖은 잘라냄
     allZones().forEach(z => {
       const [x,y] = Pt(z.x,z.y), w = z.w*g.k, h = z.h*g.k;
       ctx.fillStyle = 'rgba(16,185,129,.14)'; ctx.fillRect(x,y,w,h);
@@ -2432,7 +2438,7 @@ window.SWAuth = (function(){
       ctx.fillText(lk ? '가구 · 사람 있음' : '가구', x, y + 4*d); ctx.textAlign = 'start';
     });
     if (!reduce){
-      ctx.save(); ctx.beginPath(); ctx.rect(g.ox,g.oy,g.s,g.s); ctx.clip();
+      ctx.save();
       const R = g.s*0.75, gr = ctx.createRadialGradient(sx,sy,0,sx,sy,R);
       gr.addColorStop(0,'rgba(45,212,191,.38)'); gr.addColorStop(1,'rgba(45,212,191,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,R,sweep-0.5,sweep); ctx.closePath(); ctx.fill();
@@ -2452,7 +2458,9 @@ window.SWAuth = (function(){
     }
     S.trail.forEach((p,i) => { const [x,y] = Pt(p[0],p[1]); ctx.globalAlpha = i/S.trail.length*.5; ctx.fillStyle = '#5EEAD4'; ctx.beginPath(); ctx.arc(x,y,2*d,0,Math.PI*2); ctx.fill(); });
     ctx.globalAlpha = 1;
-    const [px,py] = Pt(S.x,S.y), col = pc();
+    ctx.restore();   // 범위 자르기 끝
+    let [px,py] = Pt(S.x,S.y); const col = pc();
+    px = Math.max(g.fx, Math.min(g.fx + g.s, px)); py = Math.max(g.fy, Math.min(g.fy + g.s, py));   // 범위 밖이면 가장자리에 표시
     if (seen()){
       glowDot(ctx, px, py, col, 8*d, d, S.z < 0.8);
       tag(ctx, REAL ? `${P.name || '대상자'} · ${S.mode === 'normal' ? '재실' : '낙상 신호'}${zLive() ? ` · Z ${LIVE.z.v.toFixed(2)}m` : ''}` : `${P.name || '대상자'} · Z ${S.z.toFixed(2)}m`, px + 18*d, py - 14*d, col, d);
@@ -3184,7 +3192,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
   // ---- 설치 높이: 보드에 보내기 (보드가 레이더에 설정하고 저장) ----
   async function sendHeight(h){
     h = Math.round(h * 100) / 100;
-    if (!(h >= 1.5 && h <= 4.5)){ log('설치 높이는 1.5~4.5m 사이여야 합니다', 'wn'); return false; }
+    if (!(h >= 1.5 && h <= 3.0)){ log('설치 높이는 1.5~3.0m 사이여야 합니다 (레이더 스펙 최대 3.0m)', 'wn'); return false; }
     let ok = false;
     if (LIVE.src === 'usb') ok = await sendUsb('H' + h.toFixed(2));
     else {
@@ -3220,7 +3228,7 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
     txt.innerHTML = `머리까지 거리 ${d.toFixed(2)}m + 키 ${(cm / 100).toFixed(2)}m → 설치 높이 <b>${H.toFixed(2)}m</b>`;
     res.appendChild(txt);
     if (spread > 0.25) res.appendChild(Object.assign(document.createElement('span'), { className: 'wfmu', textContent: `(값이 많이 흔들림 ±${(spread / 2).toFixed(2)}m · 다시 재 보는 걸 추천)` }));
-    if (!(H >= 1.5 && H <= 4.5)){ res.appendChild(Object.assign(document.createElement('span'), { textContent: ' · 범위를 벗어나서 적용할 수 없습니다' })); return; }
+    if (!(H >= 1.5 && H <= 3.0)){ res.appendChild(Object.assign(document.createElement('span'), { textContent: ' · 범위(1.5~3.0m, 레이더 스펙 최대 3.0m)를 벗어나서 적용할 수 없습니다' })); return; }
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: '이 값으로 적용' });
     b.onclick = async () => {
       b.disabled = true;
