@@ -1706,7 +1706,15 @@ window.SWAuth = (function(){
   const posHeld = () => !!(LIVE.src && LIVE.pos && Date.now() - LIVE.pos.at < 8000);   // 화면 표시용: 위치가 잠깐(8초 안) 안 와도 마지막 자리에 점을 멈춰 둠
   // 대상자 점을 그릴지: 보드 소식이 8초 넘게 끊기면(연결 끊김) 점을 지움 · 경보 중이면 마지막 자리에 계속 표시
   const linkStale = () => { try { return !!LIVE.src && Date.now() - lastMsgAt > 8000; } catch (e) { return false; } };   // lastMsgAt 은 아래에서 선언됨
-  const seen = () => !REAL || (LIVE.src && S.mode !== 'normal') || (!linkStale() && (posHeld() || (LIVE.src && LIVE.present)));
+  // 메인 관리자가 3단계를 직접 조작하는 동안(② ③ 누른 뒤 ① 누를 때까지) 모든 화면에서 점·높이를 멈춤
+  //  (시연 중 사람이 움직여 점이 왔다 갔다 하지 않게) · 보드가 정상으로 돌아오면 20초 뒤 자동으로 풀림, 최대 15분
+  const frozen = () => {
+    const f = (typeof SH !== 'undefined' && SH) ? SH.freeze : null;
+    if (!REAL || !f || !f.on || !f.at) return false;
+    const age = Date.now() - f.at;
+    return age < 900000 && (S.mode !== 'normal' || age < 20000);
+  };
+  const seen = () => !REAL || frozen() || (LIVE.src && S.mode !== 'normal') || (!linkStale() && (posHeld() || (LIVE.src && LIVE.present)));
   // 레이더 좌표(레이더 바로 아래가 0,0 · m) → 방 좌표. 방향이 반대로 보이면 장치 설정에서 축 뒤집기
   // 레이더가 보낸 실측 높이(Z). 원격(Firebase)은 몇 초 간격으로 오므로 8초까지는 마지막 값을 이어서 씀 (그래프가 끊기지 않게)
   const zLive = () => !!(LIVE.src && LIVE.z && Date.now() - LIVE.z.at < 8000);
@@ -2628,8 +2636,9 @@ window.SWAuth = (function(){
     if (S.view === '3d' && !drag && !reduce) S.yaw += dt*0.08;
     // 위치가 끊기면 가운데로 끌고 가지 않고 마지막 자리에 둠 (12-15: 연결이 끊기면 점이 가운데로 갔다가 사라져 이상해 보였음)
     //  다시 잡히면 예전 자리에서 미끄러져 오지 않고 새 자리에 바로 나타남
-    if (REAL && !posHeld()) S.hadPos = false;
-    if (REAL && posLive()){
+    const frz = frozen();
+    if (REAL && !frz && !posHeld()) S.hadPos = false;
+    if (REAL && posLive() && !frz){
       const k = Math.min(1, dt*8), [tx, ty] = posAhead();   // 앞서 그린 목표를 빠르게 따라감
       if (!S.hadPos){ S.x = tx; S.y = ty; S.hadPos = true; }
       let mx = (tx - S.x)*k, my = (ty - S.y)*k;
@@ -2637,7 +2646,7 @@ window.SWAuth = (function(){
       if (ms > cap){ mx *= cap/ms; my *= cap/ms; }
       S.x += mx; S.y += my;
       pT += dt; if (pT >= 0.3){ pT = 0; S.trail.push([S.x,S.y]); if (S.trail.length > 30) S.trail.shift(); }
-    } else if (REAL && S.trail.length && !posHeld()){ S.trail.length = 0; }
+    } else if (REAL && !frz && S.trail.length && !posHeld()){ S.trail.length = 0; }
     if (!REAL && S.mode === 'normal' && !S.rest){
       const dx = S.tx-S.x, dy = S.ty-S.y, dist = Math.hypot(dx,dy);
       if (dist > 0.03){ const v = Math.min(dist, 0.6*dt); S.x += dx/dist*v; S.y += dy/dist*v; }
@@ -2645,7 +2654,7 @@ window.SWAuth = (function(){
     }
     const zp = REAL && zLive() ? zPlay() : null;   // 묶음으로 받은 값이 있으면 실제 잰 순서대로 재생
     const zt = zp != null ? zp : REAL && zLive() ? LIVE.z.v : S.mode === 'normal' ? (S.rest ? 0.5 : REAL ? STAND_Z : STAND_Z + Math.sin(t/700)*0.015) : FALL_Z;
-    S.z += (zt - S.z) * Math.min(1, dt*(zp != null ? 10 : S.mode === 'normal' ? 3 : 7));
+    if (!frz) S.z += (zt - S.z) * Math.min(1, dt*(zp != null ? 10 : S.mode === 'normal' ? 3 : 7));   // 직접 조작 중엔 높이도 멈춤
     const bt = S.mode === 'normal' ? 16 : S.mode === 'grace' ? 22 : 9;
     S.bpm += (bt - S.bpm) * Math.min(1, dt*0.8);
     if (S.mode === 'grace'){
@@ -3226,8 +3235,8 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
     if (SWAuth.isGuest()){ log('시연 손님은 보기 전용이라 장치로 명령을 보내지 않습니다 (이 화면에서만 알람을 닫음)', 'sys'); return false; }
     try{
       const r = await fetch(fbPath(`/cmd/${FB.node}`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
-      const nm = cmd === 'ACK' ? '보호자 확인' : cmd === 'EMER' ? '긴급 확정 (직접 조작)' : '낙상 테스트';
-      if (r.ok) logShared(cmd === 'ACK' ? '보호자 확인 버튼 누름' : cmd === 'EMER' ? '관리자 직접 조작: 긴급 확정 (시험, 실제 낙상 아님)' : '낙상 테스트 시작 (실제 낙상 아님)', cmd === 'ACK' ? 'ok' : 'wn');
+      const nm = cmd === 'ACK' ? '보호자 확인' : cmd === 'EMER' ? '긴급 확정 (직접 조작)' : cmd === 'MTEST' ? '유예 시작 (직접 조작)' : '낙상 테스트';
+      if (r.ok) logShared(cmd === 'ACK' ? '보호자 확인 버튼 누름' : cmd === 'EMER' ? '관리자 직접 조작: 긴급 확정 (시험, 실제 낙상 아님)' : cmd === 'MTEST' ? '관리자 직접 조작: 유예 시작 (시험, 실제 낙상 아님)' : '낙상 테스트 시작 (실제 낙상 아님)', cmd === 'ACK' ? 'ok' : 'wn');
       else log(`[원격] ${nm} 명령 전송 실패 · HTTP ${r.status}`, 'wn');
       return r.ok;
     }catch(e){ log('[원격] 명령 전송 실패: ' + e.message, 'wn'); return false; }
@@ -3609,19 +3618,23 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
   const OC = { armAt: 0, sentAt: 0, sent: '' };
   async function ocSend(cmd){
     alarm.unlock(); askNotify();
+    // ② 는 새 펌웨어(12.15-5~)면 "직접 조작 유예"(MTEST: 사람이 움직여도 저절로 안 풀림), 예전 펌웨어면 보통 TEST
+    if (cmd === 'TEST' && String((LIVE.info && LIVE.info.fw) || '') >= '2026.12.15-5') cmd = 'MTEST';
+    if (cmd !== 'ACK') shareFreeze(true);   // 모든 화면에서 점·높이 멈춤
     let ok = false;
     if (LIVE.src === 'usb'){ ok = await sendUsb(cmd); if (ok) logShared(cmd === 'EMER' ? '관리자 직접 조작: 긴급 확정 (USB, 시험)' : cmd === 'ACK' ? '관리자 직접 조작: 정상으로 되돌림' : '관리자 직접 조작: 유예 시작 (USB, 시험)', cmd === 'ACK' ? 'ok' : 'wn'); }
     else if (LIVE.src === 'remote') ok = await remoteCmd(cmd);
     if (ok && cmd !== 'ACK') shareTest();
+    if (cmd === 'ACK' || !ok) shareFreeze(false);
     OC.sent = ok ? cmd : ''; OC.sentAt = Date.now();
-    $('ocMsg').textContent = ok ? ({ ACK: '정상으로 되돌리기 명령을 보냈습니다.', TEST: '유예 시작 명령을 보냈습니다. 몇 초 안에 2단계로 바뀝니다.', EMER: '긴급 확정 명령을 보냈습니다. 보호자 앱에 비상 알림이 갑니다. 끝나면 ①로 되돌리세요.' })[cmd] : '명령을 보내지 못했습니다. 레이더 연결을 확인해 주세요.';
+    $('ocMsg').textContent = ok ? ({ ACK: '정상으로 되돌리기 명령을 보냈습니다. 점·높이 멈춤도 풀었습니다.', TEST: '유예 시작 명령을 보냈습니다. 몇 초 안에 2단계로 바뀝니다. 점·높이는 ①을 누를 때까지 멈춥니다.', MTEST: '유예 시작 명령을 보냈습니다. 몇 초 안에 2단계로 바뀝니다. 점·높이는 ①을 누를 때까지 멈춥니다.', EMER: '긴급 확정 명령을 보냈습니다. 보호자 앱에 비상 알림이 갑니다. 끝나면 ①로 되돌리세요.' })[cmd] : '명령을 보내지 못했습니다. 레이더 연결을 확인해 주세요.';
   }
   function ocUi(){
     const box = $('ownCtl'); if (!box) return;
     const show = REAL && !BOTH && SWAuth.isOwner();
     box.hidden = !show; if (!show) return;
     const on = !!LIVE.src && !(LIVE.src === 'remote' && Date.now() - lastMsgAt > 8000);
-    $('oc1').disabled = !on || S.mode === 'normal';
+    $('oc1').disabled = !on || (S.mode === 'normal' && !frozen());
     $('oc2').disabled = !on || S.mode !== 'normal';
     $('oc3').disabled = !on || S.mode === 'emergency';
     const armed = OC.armAt && Date.now() - OC.armAt < 4000;
@@ -3711,6 +3724,8 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
       else if (S.mode === 'emergency' && alarm.ready()){ alarm.mode = ''; alarm.set('emergency'); }
       liveUi();
     }
+    // 3단계 직접 조작 중 점·높이 멈춤 (메인 관리자가 켜고 끔)
+    SH.freeze = d.freeze && typeof d.freeze === 'object' ? d.freeze : null;
     // 낙상 테스트: 누가 눌렀는지
     if (d.test && d.test.at && (!SH.test || SH.test.at !== d.test.at)){
       SH.test = d.test;   // 기록은 logs 에 따로 남음 (여기선 상태 줄 "TEST 진행 중 (누구)" 용)
@@ -3757,6 +3772,12 @@ ${q}`, { onText: ({ text }) => { out.innerHTML = head + '<div class="cur">' + md
     SH.test = t; SH.ownAt = Date.now();
     if (!SWAuth.token() || SWAuth.isGuest()) return;
     fetch(fbPath(`/shared/${FB.node}/test`), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(t) }).catch(() => {});
+  }
+  function shareFreeze(on){
+    const f = on ? { on: true, at: Date.now(), by: SWAuth.name() || '관리자' } : null;
+    SH.freeze = f; SH.ownAt = Date.now();
+    if (!SWAuth.token() || SWAuth.isGuest()) return;
+    fetch(fbPath(`/shared/${FB.node}/freeze`), { method: on ? 'PUT' : 'DELETE', headers: { 'content-type': 'application/json' }, body: on ? JSON.stringify(f) : undefined }).catch(() => {});
   }
   async function shareSave(patch, what){
     if (!SWAuth.token()) return;
