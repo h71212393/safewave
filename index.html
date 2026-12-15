@@ -1320,7 +1320,7 @@ window.SWAuth = (function(){
     if (role === 'admin' || role === 'member'){
       root.classList.add('authed'); root.classList.toggle('role-admin', role === 'admin');
       $a('uName').textContent = me.name || sess.email;
-      $a('uRole').textContent = role === 'admin' ? '관리자' : '보호자';
+      $a('uRole').textContent = role === 'admin' ? (sess.uid === OWNER_UID ? '메인 관리자' : '관리자') : '보호자';
       $a('uRole').classList.toggle('adm', role === 'admin');
       scheduleRefresh();
       if (role === 'admin'){ loadUsers(); clearInterval(pendT); pendT = setInterval(loadUsers, 60000); }
@@ -1409,7 +1409,8 @@ window.SWAuth = (function(){
       const self = u.uid === sess.uid, d = u.at ? new Date(u.at) : null;
       const btn = (act, tx, cls) => `<button type="button" class="ghost ${cls || ''}" data-ua="${act}" data-uid="${esc(u.uid)}">${tx}</button>`;
       let acts = '';
-      if (!self){
+      if (!self && u.uid === OWNER_UID && u.role === 'admin') acts = '<span style="color:var(--mu);font-size:12px">바꿀 수 없음</span>';   // 메인 관리자는 다른 관리자가 강등·추방 못 함
+      else if (!self){
         if (u.role === 'pending' || u.role === 'rejected') acts += btn('member', '승인', 'go');
         if (u.role === 'pending') acts += btn('rejected', '거절');
         if (u.role === 'member') acts += btn('admin', '관리자로') + btn('rejected', '이용 중지');
@@ -1418,7 +1419,7 @@ window.SWAuth = (function(){
         if (u.role === 'kicked' && !u.invite) acts += btn('member', '복구 (보호자로)', 'go');
         if (u.role === 'guest') acts += btn('kicked', '추방', 'kick');
       } else acts = '<span style="color:var(--mu);font-size:12px">나</span>';
-      let rtx = ROLE_TX[u.role] || u.role || '-';
+      let rtx = u.uid === OWNER_UID && u.role === 'admin' ? '메인 관리자' : ROLE_TX[u.role] || u.role || '-';
       if (u.role === 'guest'){ const left = (+u.at || 0) + (+u.mins || 0) * 60000 - Date.now(); rtx += left > 0 ? ' · 남은 ' + Math.ceil(left / 60000) + '분' : ' · 끝남'; }
       return `<tr><td><b>${esc(u.name || '-')}</b></td><td>${esc(u.email || (u.invite ? 'QR 입장' : '-'))}</td><td><span class="rtag ${esc(u.role)}">${esc(rtx)}</span></td>`
         + `<td style="font-family:var(--mono);font-size:12px;color:var(--mu)">${d ? d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') : '-'}</td><td class="acts">${acts}</td></tr>`;
