@@ -1805,7 +1805,8 @@ window.SWAuth = (function(){
     const med = (lo, hi) => {   // lo~hi 시각 사이 값들의 중앙값 (튀는 값 무시)
       let s = K.filter(p => p.t >= lo && p.t <= hi).map(mapXY);
       if (!s.length) return null;
-      const mm = a => { const m = k => { const v = a.map(p => p[k]).sort((x,y) => x-y); return v[v.length >> 1]; }; return [m(0), m(1)]; };
+      // 값이 짝수 개면 가운데 두 값의 평균 (원격은 1초에 1개쯤 와서 2초 창에 값이 2개뿐일 때가 많음)
+      const mm = a => { const m = k => { const v = a.map(p => p[k]).sort((x,y) => x-y), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h-1] + v[h]) / 2; }; return [m(0), m(1)]; };
       let c = mm(s);
       // 튄 값 빼고 다시: 중앙값에서 POS_OUT(m) 넘게 떨어진 값(반사점 수가 바뀌며 평균이 0.5m쯤 뜀)은 버림
       if (s.length >= 3){ const s2 = s.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) <= POS_OUT); if (s2.length >= 2) c = mm(s2); }
@@ -1841,7 +1842,7 @@ window.SWAuth = (function(){
       if (!lying){ const still = med(tn - POS_WIN, tn); if (still) cur = still; }
       if (prev){
         const dd = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
-        if (dd < (lying ? 0.4 : 0.12)){ cur = prev; PB.cand = null; }
+        if (dd < (lying ? 0.4 : POS_STILL)){ cur = prev; PB.cand = null; }
         else if (lying){
           if (!PB.cand || Math.hypot(cur[0] - PB.cand.p[0], cur[1] - PB.cand.p[1]) > 0.3) PB.cand = { p: cur, at: now };
           if (now - PB.cand.at < 2000) cur = prev; else PB.cand = null;
@@ -1856,7 +1857,8 @@ window.SWAuth = (function(){
   // 위치 튐 거르기 (12-15 큰방 실측 1,000개로 맞춤): 보드가 반사점 평균을 보내서 위치가 0.5m쯤 번갈아 뜀
   //  POS_WIN: 가만히/천천히 있을 때 중앙값 창(ms) · 1.5→2초로 늘려 왔다 갔다가 약 30% 줄어듦 (대신 따라오는 게 0.5초쯤 늦음)
   //  POS_OUT: 창 안에서 중앙값과 이만큼(m) 넘게 떨어진 값은 버리고 다시 중앙값 / DOT_VMAX: 화면 점 최고 속도(m/s, 순간이동 대신 미끄러지게)
-  const POS_WIN = 2000, POS_OUT = 0.3, DOT_VMAX = 2.0;
+  //  POS_STILL: 가만히 있을 때 이만큼(m) 안쪽 변화는 무시 · 12-15 실측 서 있을 때 ±0.15m 흔들려서 0.12→0.25
+  const POS_WIN = 2000, POS_OUT = 0.3, DOT_VMAX = 2.0, POS_STILL = 0.25;
   // 누운 사람 위치: 최근 5초 값을 두 무리로 나눠서
   //  · 두 무리가 0.5~2m 떨어짐(사람 키) → 머리·다리로 보고 가운데
   //  · 2m 넘게 떨어짐 → 한쪽은 가구·반사 → 직전 자리에 가까운 쪽 (모르면 값이 많은 쪽)
