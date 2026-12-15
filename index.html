@@ -1768,7 +1768,8 @@ window.SWAuth = (function(){
       PB.lastTs = i.ts;
       if (!LIVE.pos || now - LIVE.pos.at > 3000) PB.buf.length = 0;   // 오래 끊겼다 다시 잡히면 예전 값 버리기
       // (12-15 실측: 보드는 늘 반사점 평균을 보냄 · pn 3~25 · 그래서 pn 으로 거르지 않고 아래 중앙값·튐 제거로 거름)
-      const add = (t, x, y) => { if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y }); POSRAW.push([x, y, t]); if (FS.phase === 'run' && LIVE.present !== true) FS.pts.push([x, y, t]); } };   // FS: 가구 탐색 중이면 빈방 값 모으기
+      // 같은 값 반복은 버림: 레이더가 새 위치를 못 만드는 동안 보드가 마지막 값을 2초까지 다시 보내서(12-15 실측 5번 연속), 그 자리에 점이 붙잡혀 늦게 따라감
+      const add = (t, x, y) => { const L = PB.buf[PB.buf.length - 1]; if (L && L.x === x && L.y === y) return; if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y }); POSRAW.push([x, y, t]); if (FS.phase === 'run' && LIVE.present !== true) FS.pts.push([x, y, t]); } };   // FS: 가구 탐색 중이면 빈방 값 모으기
       if (Array.isArray(i.ps) && i.ps.length) i.ps.forEach(s => add(now - (+s[0]), +s[1], +s[2]));
       else add(now, +i.px, +i.py);
       PB.buf.sort((a,b) => a.t - b.t);
