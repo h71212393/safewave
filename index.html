@@ -1767,9 +1767,8 @@ window.SWAuth = (function(){
     if (i.ts == null || i.ts !== PB.lastTs){
       PB.lastTs = i.ts;
       if (!LIVE.pos || now - LIVE.pos.at > 3000) PB.buf.length = 0;   // 오래 끊겼다 다시 잡히면 예전 값 버리기
-      // s: 의심 값 표시. 보드는 사람을 놓치면(1.5초) 반사점 평균을 위치로 보내고, 그때 pn = 반사점 개수(여러 개). 사람을 잡고 있으면 pn = 사람 수(보통 1)
-      const sus = (+i.pn || 1) >= SUS_PN;
-      const add = (t, x, y) => { if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y, s: sus }); POSRAW.push([x, y, t]); if (FS.phase === 'run' && LIVE.present !== true) FS.pts.push([x, y, t]); } };   // FS: 가구 탐색 중이면 빈방 값 모으기
+      // (12-15 실측: 보드는 늘 반사점 평균을 보냄 · pn 3~25 · 그래서 pn 으로 거르지 않고 아래 중앙값·튐 제거로 거름)
+      const add = (t, x, y) => { if (isFinite(t) && isFinite(x) && isFinite(y)){ PB.buf.push({ t, x, y }); POSRAW.push([x, y, t]); if (FS.phase === 'run' && LIVE.present !== true) FS.pts.push([x, y, t]); } };   // FS: 가구 탐색 중이면 빈방 값 모으기
       if (Array.isArray(i.ps) && i.ps.length) i.ps.forEach(s => add(now - (+s[0]), +s[1], +s[2]));
       else add(now, +i.px, +i.py);
       PB.buf.sort((a,b) => a.t - b.t);
@@ -1789,13 +1788,6 @@ window.SWAuth = (function(){
     if (!K.length) return;
     // 직전에 화면에 그린 위치 (가운데 기준 m). 3초 넘게 끊겼으면 모름
     const prev = LIVE.pos && now - LIVE.pos.at < 3000 ? [LIVE.pos.vx, -LIVE.pos.vy] : null;
-    // 의심 값 거르기: 반사점 평균(pn 많음)이 직전 자리에서 1m 넘게 떨어져 찍히면 무시하고 직전 자리 유지.
-    //  같은 상황이 2초 넘게 이어지면 실제로 옮겨 간 걸로 보고 따라감 (화면 표시만 · 낙상 판정은 보드가 따로 함)
-    if (prev){
-      const far = p => { const m = mapXY(p); return Math.hypot(m[0] - prev[0], m[1] - prev[1]) > SUS_FAR; };
-      if (K.some(p => p.s && far(p))){ if (!PB.susAt) PB.susAt = now; } else PB.susAt = 0;
-      if (PB.susAt && now - PB.susAt < SUS_HOLD){ const K3 = K.filter(p => !(p.s && far(p))); if (K3.length) K = K3; else return; }
-    }
     // 가구 거르기: [가구 탐색]으로 기억한 자리에서 오는 값은 사람 위치에서 뺌 (화면 표시만 · 낙상 판정은 보드가 따로 함)
     //  · 사람 잠금: 걸어 와서 가구 자리(의자 등)에 들어가면 그 자리는 계속 사람으로 봄 → 1m 넘게 벗어나거나 재실 없음이면 풂
     const FU = furnList().map(f => { const m = mapXY({ x: f[0], y: f[1] }); return { x: m[0], y: m[1], r: f[2] }; });
@@ -1811,13 +1803,17 @@ window.SWAuth = (function(){
       else if (prev) return;   // 가구 자리 값만 왔음 → 마지막 위치 그대로 (처음 연결이라 위치를 모르면 그 값이라도 씀)
     }
     const med = (lo, hi) => {   // lo~hi 시각 사이 값들의 중앙값 (튀는 값 무시)
-      const s = K.filter(p => p.t >= lo && p.t <= hi).map(mapXY);
+      let s = K.filter(p => p.t >= lo && p.t <= hi).map(mapXY);
       if (!s.length) return null;
-      const m = k => { const v = s.map(p => p[k]).sort((a,b) => a-b); return v[v.length >> 1]; };
-      return [m(0), m(1)];
+      const mm = a => { const m = k => { const v = a.map(p => p[k]).sort((x,y) => x-y); return v[v.length >> 1]; }; return [m(0), m(1)]; };
+      let c = mm(s);
+      // 튄 값 빼고 다시: 중앙값에서 POS_OUT(m) 넘게 떨어진 값(반사점 수가 바뀌며 평균이 0.5m쯤 뜀)은 버림
+      if (s.length >= 3){ const s2 = s.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) <= POS_OUT); if (s2.length >= 2) c = mm(s2); }
+      return c;
     };
     const tn = K[K.length - 1].t;
-    let cur = med(tn - 350, tn);                  // 최근 0.35초 중앙값 → 늦음 0.2초 안팎
+    // 움직일 때 최근 1초 중앙값: 원격은 값이 0.4~0.5초마다 1개라 0.35초로는 값 1개뿐이라 튐을 못 거름 (12-15 실측)
+    let cur = med(tn - 1000, tn);
     // 움직이는 중인지: 최근 0.5초와 0.7~1.5초 전을 비교. 양쪽에 값이 2개 이상이고 25cm 넘게 옮겨졌을 때만
     // (가만히 있으면 레이더가 1초에 1개쯤만 보내고 값이 ±10cm 흔들려서, 이걸 움직임으로 착각하면 점이 앞질러 튐)
     const cnt = (lo, hi) => K.filter(p => p.t >= lo && p.t <= hi).length;
@@ -1842,7 +1838,7 @@ window.SWAuth = (function(){
     // 가만히 있을 때: 레이더 값이 ±5~10cm 흔들림 (11-16 측정) → 최근 1.5초 중앙값을 쓰고, 12cm 안쪽 변화는 무시
     // 누워 있을 때: 40cm 안쪽 변화는 무시하고, 더 크게 바뀐 자리는 2초 넘게 이어질 때만 옮김
     if (!v[0] && !v[1]){
-      if (!lying){ const still = med(tn - 1500, tn); if (still) cur = still; }
+      if (!lying){ const still = med(tn - POS_WIN, tn); if (still) cur = still; }
       if (prev){
         const dd = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
         if (dd < (lying ? 0.4 : 0.12)){ cur = prev; PB.cand = null; }
@@ -1856,9 +1852,11 @@ window.SWAuth = (function(){
     PB.v = v; PB.tn = tn;
     LIVE.pos = { x: cl(ROOM/2 + cur[0]), y: cl(ROOM/2 + cur[1]), rx: +i.px, ry: +i.py, vx: cur[0], vy: -cur[1], z: i.pz != null ? toFloor(i.pz) : null, n: i.pn || 1, at: now };
   }
-  const PB = { buf: [], lastTs: null, v: [0, 0], tn: 0, lock: -1, lowSince: 0, cand: null, susAt: 0 };
-  // 의심 값 기준 (12-15 시험에서 실제 pn 값 보고 조정): pn 이 이 값 이상이면 반사점 평균으로 봄 / 직전 자리에서 이만큼(m) 넘게 떨어지면 무시 / 이만큼(ms) 이어지면 따라감
-  const SUS_PN = 3, SUS_FAR = 1.0, SUS_HOLD = 2000;
+  const PB = { buf: [], lastTs: null, v: [0, 0], tn: 0, lock: -1, lowSince: 0, cand: null };
+  // 위치 튐 거르기 (12-15 큰방 실측 1,000개로 맞춤): 보드가 반사점 평균을 보내서 위치가 0.5m쯤 번갈아 뜀
+  //  POS_WIN: 가만히/천천히 있을 때 중앙값 창(ms) · 1.5→2초로 늘려 왔다 갔다가 약 30% 줄어듦 (대신 따라오는 게 0.5초쯤 늦음)
+  //  POS_OUT: 창 안에서 중앙값과 이만큼(m) 넘게 떨어진 값은 버리고 다시 중앙값 / DOT_VMAX: 화면 점 최고 속도(m/s, 순간이동 대신 미끄러지게)
+  const POS_WIN = 2000, POS_OUT = 0.3, DOT_VMAX = 2.0;
   // 누운 사람 위치: 최근 5초 값을 두 무리로 나눠서
   //  · 두 무리가 0.5~2m 떨어짐(사람 키) → 머리·다리로 보고 가운데
   //  · 2m 넘게 떨어짐 → 한쪽은 가구·반사 → 직전 자리에 가까운 쪽 (모르면 값이 많은 쪽)
@@ -2599,10 +2597,14 @@ window.SWAuth = (function(){
     const dt = Math.min(0.1, (t-last)/1000); last = t;
     sweep += dt*1.4;
     if (S.view === '3d' && !drag && !reduce) S.yaw += dt*0.08;
-    if (REAL && !posHeld()){ S.x += (ROOM/2 - S.x)*Math.min(1, dt*2); S.y += (ROOM/2 - S.y)*Math.min(1, dt*2); }
+    // 위치가 8초 넘게 안 와도 재실 중이면 마지막 자리에 둠 (가운데로 끌려가면 이상하게 움직이는 것처럼 보임)
+    if (REAL && !posHeld() && LIVE.present !== true){ S.x += (ROOM/2 - S.x)*Math.min(1, dt*2); S.y += (ROOM/2 - S.y)*Math.min(1, dt*2); }
     if (REAL && posLive()){
       const k = Math.min(1, dt*8), [tx, ty] = posAhead();   // 앞서 그린 목표를 빠르게 따라감
-      S.x += (tx - S.x)*k; S.y += (ty - S.y)*k;
+      let mx = (tx - S.x)*k, my = (ty - S.y)*k;
+      const ms = Math.hypot(mx, my), cap = DOT_VMAX*dt;     // 한 번에 크게 옮겨질 땐 순간이동 대신 미끄러지게
+      if (ms > cap){ mx *= cap/ms; my *= cap/ms; }
+      S.x += mx; S.y += my;
       pT += dt; if (pT >= 0.3){ pT = 0; S.trail.push([S.x,S.y]); if (S.trail.length > 30) S.trail.shift(); }
     } else if (REAL && S.trail.length && !posHeld()){ S.trail.length = 0; }
     if (!REAL && S.mode === 'normal' && !S.rest){
