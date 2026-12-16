@@ -841,6 +841,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
               <button type="button" id="v2d" aria-pressed="true">2D</button>
               <button type="button" id="v3d" aria-pressed="false">3D</button>
             </div>
+            <button type="button" class="zbtn" id="vRot" title="지도만 90°씩 돌려 봅니다 (이 기기에만 저장 · 레이더 값·예외 구역은 그대로)">↻ 지도 돌리기</button>
             <button type="button" class="zbtn rst adm-only" id="zReset" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>구역 초기화</button>
             <button type="button" class="zbtn adm-only" id="pCal" title="레이더 바로 아래에 서서 누르면 그 자리가 지도 가운데가 됩니다">가운데 맞추기</button>
             <button type="button" class="zbtn adm-only" id="fScan" title="방을 비운 채 누르면 약 2분 동안 가구 위치를 찾아 기억합니다 (가구에서 튀는 위치 값을 뺌)">가구 탐색</button>
@@ -2347,8 +2348,14 @@ window.SWAuth = (function(){
     return { fx, fy, s, k, span, v0, ox: fx - v0*k, oy: fy - v0*k };
   };
 
+  // 지도 돌리기 (보기만): 이 기기에서만 2D 지도를 90°씩 돌려 그림. 방 좌표·레이더 값·예외 구역은 그대로 (태블릿을 가로로 두고 방 방향에 맞춰 보기)
+  let VROT = ((+localStorage.getItem('sw-vrot') || 0) % 4 + 4) % 4;
+  const vrot = (x, y, inv) => { const c = ROOM / 2; let dx = x - c, dy = y - c; const n = inv ? (4 - VROT) % 4 : VROT; for (let i = 0; i < n; i++){ const t = dx; dx = -dy; dy = t; } return [c + dx, c + dy]; };   // 시계 방향 90° × n
+  const syncRot = () => { const b = $('vRot'); if (b){ b.textContent = '↻ 지도 돌리기' + (VROT ? ' (' + VROT * 90 + '°)' : ''); b.classList.toggle('on', !!VROT); b.setAttribute('aria-pressed', String(!!VROT)); } };
+  syncRot();
+  $('vRot').onclick = () => { VROT = (VROT + 1) % 4; try{ localStorage.setItem('sw-vrot', String(VROT)); }catch(_){} syncRot(); if (S.view !== '2d') setView('2d'); };
   let drag = null, editing = false, zdraw = null, pendingZone = null;
-  const toRoom = e => { const r = map.getBoundingClientRect(), d = DPR(), g = g2(); return [((e.clientX-r.left)*d - g.ox)/g.k, ((e.clientY-r.top)*d - g.oy)/g.k]; };
+  const toRoom = e => { const r = map.getBoundingClientRect(), d = DPR(), g = g2(); return vrot(((e.clientX-r.left)*d - g.ox)/g.k, ((e.clientY-r.top)*d - g.oy)/g.k, true); };
   const clampR = v => { const g = g2(); return Math.max(g.v0, Math.min(g.v0 + g.span, v)); };
   map.addEventListener('pointerdown', e => {
     if (S.view === '3d'){ drag = { x:e.clientX, yaw:S.yaw }; try{ map.setPointerCapture(e.pointerId); }catch(_){} return; }
@@ -2467,7 +2474,8 @@ window.SWAuth = (function(){
   function draw2d(){
     const W = map.width, H = map.height, d = DPR(), ctx = mx, g = g2();
     if (!W || !H) return;
-    const Pt = (x,y) => [g.ox + x*g.k, g.oy + y*g.k];
+    const Pt = (x,y) => { const [a, b] = vrot(x, y); return [g.ox + a*g.k, g.oy + b*g.k]; };   // 지도 돌리기 반영
+    const Rc = (x,y,w,h) => { const [ax, ay] = Pt(x, y), [bx, by] = Pt(x + w, y + h); return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)]; };
     sky(ctx, W, H, d);
     for (let i=0, n=Math.floor(g.span/0.5+1e-6); i<=n; i++){ const v = i*0.5*g.k, maj = i%2 === 0; neonLine(ctx, g.fx+v, g.fy, g.fx+v, g.fy+g.s, maj, d); neonLine(ctx, g.fx, g.fy+v, g.fx+g.s, g.fy+v, maj, d); }
     ctx.shadowColor = COL.teal; ctx.shadowBlur = 14*d; ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 2*d; ctx.strokeRect(g.fx, g.fy, g.s, g.s); ctx.shadowBlur = 0;
@@ -2477,7 +2485,7 @@ window.SWAuth = (function(){
     const [sx, sy] = Pt(ROOM/2, ROOM/2);
     ctx.save(); ctx.beginPath(); ctx.rect(g.fx, g.fy, g.s, g.s); ctx.clip();   // 감지 범위 밖은 잘라냄
     allZones().forEach(z => {
-      const [x,y] = Pt(z.x,z.y), w = z.w*g.k, h = z.h*g.k;
+      const [x,y,w,h] = Rc(z.x, z.y, z.w, z.h);
       ctx.fillStyle = 'rgba(16,185,129,.14)'; ctx.fillRect(x,y,w,h);
       ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
       ctx.strokeStyle = 'rgba(52,211,153,.22)'; ctx.lineWidth = d;
@@ -2507,8 +2515,7 @@ window.SWAuth = (function(){
     ctx.shadowColor = COL.teal; ctx.shadowBlur = 12*d; ctx.fillStyle = '#5EEAD4'; ctx.beginPath(); ctx.arc(sx,sy,4.5*d,0,Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
     ctx.fillStyle = '#99F6E4'; ctx.font = `600 ${11*d}px "Noto Sans KR",sans-serif`; ctx.fillText(`레이더 (천장 ${C.inst}m)`, sx + 9*d, sy - 7*d);
     if (zdraw){
-      const [x0, y0] = Pt(Math.min(zdraw.x0,zdraw.x1), Math.min(zdraw.y0,zdraw.y1));
-      const zw = Math.abs(zdraw.x1-zdraw.x0)*g.k, zh = Math.abs(zdraw.y1-zdraw.y0)*g.k;
+      const [x0, y0, zw, zh] = Rc(Math.min(zdraw.x0,zdraw.x1), Math.min(zdraw.y0,zdraw.y1), Math.abs(zdraw.x1-zdraw.x0), Math.abs(zdraw.y1-zdraw.y0));
       ctx.fillStyle = 'rgba(45,212,191,.28)'; ctx.fillRect(x0,y0,zw,zh);
       ctx.strokeStyle = '#99F6E4'; ctx.lineWidth = 2*d; ctx.shadowColor = COL.teal; ctx.shadowBlur = 12*d; ctx.strokeRect(x0,y0,zw,zh); ctx.shadowBlur = 0;
       ctx.fillStyle = '#fff'; ctx.font = `700 ${12*d}px "JetBrains Mono",monospace`;
