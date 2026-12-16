@@ -809,8 +809,8 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
         <div class="bar"><i id="s2bar"></i></div>
       </div>
       <div class="step" id="s3">
-        <div class="h"><span class="n"><span>3</span>보호자 &amp; 119 긴급 연동</span><span class="st" id="s3t">대기 중</span></div>
-        <p id="s3d">무반응 시 스마트폰 앱 비상 푸시 및 119 주소 전송</p>
+        <div class="h"><span class="n"><span>3</span>보호자 긴급 알림</span><span class="st" id="s3t">대기 중</span></div>
+        <p id="s3d">무반응 시 보호자 앱 비상 알림 · 사이트·스피커 경보</p>
       </div>
     </div>
     <div class="ownctl" id="ownCtl" hidden>
@@ -954,7 +954,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
           </div>
         </div>
         <div class="contacts" id="contacts"></div>
-        <div class="e119" id="e119"><b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16V8h11v8M13 11h4l3 3v2h-7M7.5 10v4M5.5 12h4"/><circle cx="6" cy="18.5" r="1.5"/><circle cx="17" cy="18.5" r="1.5"/></svg>119 자동 연동</b><span id="e119s">대기</span></div>
+        <div class="e119" id="e119" style="display:none"><b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16V8h11v8M13 11h4l3 3v2h-7M7.5 10v4M5.5 12h4"/><circle cx="6" cy="18.5" r="1.5"/><circle cx="17" cy="18.5" r="1.5"/></svg>119 자동 연동</b><span id="e119s">대기</span></div>
       </section>
 
       <section class="glass panel" aria-labelledby="hAi" style="border-color:rgba(244,162,126,.4)">
@@ -1072,7 +1072,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
       <div class="trow"><div><b id="lPush">보호자 앱 푸시</b><span>대시보드 앱 진동 및 경고음</span></div><button type="button" class="sw" role="switch" data-k="push" aria-labelledby="lPush"></button></div>
       <div class="trow"><div><b id="lSms">긴급 문자 자동 발송 (SMS)</b><span>긴급 확정·해제 때 비상연락처에 문자 · 누르면 바로 저장</span></div><button type="button" class="sw" role="switch" data-k="sms" aria-labelledby="lSms"></button></div>
       <p class="help" style="margin:6px 0 2px">문자는 보호자 앱 <b>설정 → "이 폰에서 문자 보내기"</b>를 켠 안드로이드 폰이 자기 번호로 보내요 (팀에서 한 대만). 받는 사람은 대상자 정보의 비상연락처 중 <b>자동 문자</b>를 체크한 번호예요. 시험 문자도 앱 설정에서 보내요.</p>
-      <div class="trow"><div><b id="l119">119 자동 연동</b><span>끄면 보호자 확인 후 수동 신고</span></div><button type="button" class="sw" role="switch" data-k="auto119" aria-labelledby="l119"></button></div>
+      <div class="trow" style="display:none"><div><b id="l119">119 자동 연동</b><span>끄면 보호자 확인 후 수동 신고</span></div><button type="button" class="sw" role="switch" data-k="auto119" aria-labelledby="l119"></button></div>
     </section>
    </div>
    <div class="fcol">
@@ -2027,7 +2027,7 @@ window.SWAuth = (function(){
                   : ['○ 레이더 미연결', '레이더 연결 대기 중', '위쪽 [USB 레이더 연결] 또는 [원격 연결]을 누르면 실제 측정값이 표시됩니다. 연결 전에는 아무 값도 표시하지 않습니다.'])
       : ['● 정상 NORMAL','대상자 실시간 호흡 및 움직임 정상 감지됨',`mmWave 레이더가 ${pnm()} 님의 위치·높이·미세 호흡을 추적하고 있습니다. 특이사항이 없습니다.`],
     grace: REAL ? ['▲ 낙상 의심 유예 GRACE',`레이더 낙상 신호 · ${C.grace}초 기립 확인 중`,`레이더가 낙상을 감지했습니다. ${C.grace}초 안에 일어나면 오탐지로 자동 해제되고, 그대로면 긴급으로 확정됩니다.`] : ['▲ 낙상 의심 유예 GRACE',`Z축 높이 급감 포착 · ${C.grace}초 음성 확인 진행 중`,`바닥 수준 높이(Z < ${C.th}m)가 감지되었습니다. ${C.voice ? '허브 스피커로 안내를 송출하고 ' : ''}미세 움직임·호흡 반응을 ${C.grace}초간 확인합니다.`],
-    emergency:['■ 긴급 낙상 확정 EMERGENCY',`${C.grace}초간 무반응 · 보호자${C.auto119 ? ' 및 119' : ''} 긴급 연동 발령`,`${pnm()} 님의 응답이 확인되지 않아 최종 낙상으로 확정했습니다. ${channels().join('·') || '알림 채널 없음'}으로 보호자에게 알렸습니다${C.auto119 ? ' · 119 위치 전송 완료' : ' · 119는 보호자 판단 대기'}.${LIVE.src || REAL ? '' : ' (시뮬레이션)'}`]
+    emergency:['■ 긴급 낙상 확정 EMERGENCY',`${C.grace}초간 무반응 · 보호자 긴급 알림 발령`,`${pnm()} 님의 응답이 확인되지 않아 최종 낙상으로 확정했습니다. ${channels().join('·') || '알림 채널 없음'}으로 보호자에게 알렸습니다.${LIVE.src || REAL ? '' : ' (시뮬레이션)'}`]
   })[m];
 
   /* ---------- 로그 ---------- */
@@ -2204,7 +2204,7 @@ window.SWAuth = (function(){
   function applySettings(){
     $('s1d').textContent = `Z축 높이 급감(Z < ${C.th}m) 및 레이더 낙상 신호 감지`;
     $('s2h').textContent = `${C.grace}초 음성 안내 & 기립 확인`;
-    $('s3d').textContent = C.auto119 ? '무반응 시 스마트폰 앱 비상 푸시 및 119 주소 전송' : '무반응 시 스마트폰 앱 비상 푸시 (119는 수동 신고)';
+    $('s3d').textContent = '무반응 시 보호자 앱 비상 알림 · 사이트·스피커 경보';
     $('thKey').textContent = C.th;
     $('mSub').textContent = `${C.grace}초간 유예 반응 미감지 · 최종 낙상 확정`;
     $('bGs').textContent = C.grace;
@@ -2286,12 +2286,11 @@ window.SWAuth = (function(){
     $('mPos').textContent = REAL ? `레이더 낙상 신호 확인${zLive() ? ` · 높이 Z ${LIVE.z.v.toFixed(2)}m` : ''}` : `X ${S.x.toFixed(2)}m · Y ${S.y.toFixed(2)}m · Z ${FALL_Z.toFixed(2)}m`;
     $('mTime').textContent = today() + ' ' + now();
     const ch = channels();
-    $('mCh').textContent = (ch.join('·') || '알림 채널 없음') + (C.auto119 ? ' · 119' : '');
+    $('mCh').textContent = (ch.join('·') || '알림 채널 없음');
     $('modal').classList.add('on'); $('mAck').focus();
     const first = (P.contacts || [])[0];
     if (!LIVE.src){
       if (ch.length) log(`${first ? first.name + '(' + first.rel + ') 외 ' : ''}보호자 ${ch.join('·')} 알림 발송 (시뮬레이션)`, 'cr');
-      log(C.auto119 ? '119 위치·대상자 정보 전송 (시뮬레이션)' : '119 자동 연동 꺼짐 · 보호자 판단 대기', 'cr');
     }
     if (navigator.vibrate) try{ navigator.vibrate([400,200,400]); }catch(e){}
     brief({ useAi: byUser });
@@ -2817,12 +2816,12 @@ ${data()}`, { onText: ({ text }) => { out.innerHTML = '<div class="cur">' + md(t
     if (ai === 'ready'){
       lock(true); badge('멘트 생성 중...', 'work');
       $('tts').textContent = '안내 멘트를 만드는 중...';
-      const sit = S.mode === 'normal' ? '평상시 생활 중' : S.mode === 'grace' ? '낙상이 의심되어 반응을 확인해야 하는 상황' : '낙상 후 무반응으로 보호자와 119에 알림이 간 상황';
+      const sit = S.mode === 'normal' ? '평상시 생활 중' : S.mode === 'grace' ? '낙상이 의심되어 반응을 확인해야 하는 상황' : '낙상 후 무반응으로 보호자에게 알림이 간 상황';
       t = await ask(`${P.age}세 어르신(호칭: "${call}")이 ${CUR.room}에서 ${sit}입니다. 보행 상태: ${P.mob || '미상'}. 허브 스피커로 송출할 다정하고 또박또박한 한국어 안내 문장을 2문장 이내로 쓰세요. 따옴표·머리말 없이 문장만.`);
       lock(false);
     }
     const fromAi = !!t;
-    if (!t) t = S.mode === 'emergency' ? `${call}, 보호자님과 119에 연락드렸습니다. 움직이지 마시고 편안히 숨 쉬며 기다려 주세요.`
+    if (!t) t = S.mode === 'emergency' ? `${call}, 보호자님께 연락드렸습니다. 움직이지 마시고 편안히 숨 쉬며 기다려 주세요.`
       : S.mode === 'grace' ? `${call}, 괜찮으십니까? 움직이실 수 있다면 손을 들어 주세요.`
       : `${call}, 오늘도 안전하게 지켜보고 있습니다. 편안한 하루 보내세요.`;
     $('tts').textContent = '"' + t.trim().replace(/^["“]|["”]$/g,'') + '"';
@@ -2870,8 +2869,8 @@ ${data()}`, { json:true });
 
   /* ---------- AI 주거 안전 3대 수칙 ---------- */
   function defaultRules(m){
-    if (m === 'emergency') return { tag:'🚨 긴급 상황 비상 수칙', items:['119 구급대 진입을 위해 현관 개방 준비','무리하게 일으키지 말고 호흡 유지 후 대기','1순위 보호자에게 위치·상황 즉시 공유'] };
-    if (m === 'grace') return { tag:'🟡 낙상 의심 유예 상황 수칙', items:['천천히 호흡하며 손끝이나 발끝을 움직이세요','괜찮다면 손을 크게 흔들어 신호를 주세요',`${C.grace}초 무반응 시 보호자와 119에 자동 전송됩니다`] };
+    if (m === 'emergency') return { tag:'🚨 긴급 상황 비상 수칙', items:['보호자 도착에 대비해 현관 개방 준비','무리하게 일으키지 말고 호흡 유지 후 대기','1순위 보호자에게 위치·상황 즉시 공유'] };
+    if (m === 'grace') return { tag:'🟡 낙상 의심 유예 상황 수칙', items:['천천히 호흡하며 손끝이나 발끝을 움직이세요','괜찮다면 손을 크게 흔들어 신호를 주세요',`${C.grace}초 무반응 시 보호자에게 자동 알림이 갑니다`] };
     return { tag:`${CUR.room} 노드 권장 케어 수칙`, items:[`야간 ${CUR.room} 통로에 LED 동작감지 야광등 배치`,'화장실 입구와 소파 주변 미끄럼방지 패드 설치','SafeWave mmWave 레이더 24시간 감지 중'] };
   }
   function setRules(r, fromAi){
