@@ -808,7 +808,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
       </div>
       <div class="step" id="s2">
         <div class="h"><span class="n"><span>2</span><span id="s2h">12초 음성 안내 &amp; 기립 확인</span></span><span class="st" id="s2t">대기 중</span></div>
-        <p>중앙 컨트롤 스피커로 음성 안내 · 유예 시간 안에 일어나면 오탐지로 자동 해제</p>
+        <p id="s2d">중앙 컨트롤 스피커로 음성 안내 · 유예 시간 안에 일어나면 오탐지로 자동 해제</p>
         <div class="bar"><i id="s2bar"></i></div>
       </div>
       <div class="step" id="s3">
@@ -1092,7 +1092,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
           <span class="help" id="calHelp">레이더 바로 아래에 똑바로 서서 누르세요. 5초 동안 머리까지 거리를 재서 (거리 + 키)로 설치 높이를 계산합니다.</span>
           <div class="calres" id="calRes" role="status" hidden></div>
         </div>
-        <input type="hidden" id="sTh">
+        <div class="f full"><label for="sTh">유예 해제 높이 (Z 임계값)</label><div class="range"><input type="range" id="sTh" min="0.6" max="1.5" step="0.05"><output id="oTh" for="sTh"></output></div><span class="help">유예 중 높이가 이 값을 넘어 2초 이어지면 일어난 것으로 보고 해제 · 누운 높이(약 0.5m)보다 넉넉히 높게 (앉은 자세 해제는 0.9m 쯤) · 펌웨어 12.16-11 이상</span></div>
         <div class="f full"><label for="sDm">급강하 기준 · 떨어지는 폭</label><div class="range"><input type="range" id="sDm" min="0.3" max="1.5" step="0.05"><output id="oDm" for="sDm"></output></div><span class="help">높이(Z)가 아래 시간 안에 이만큼 이상 떨어지면 낙상으로 판단 · 판정 높이(Z 임계값)는 쓰지 않음</span></div>
         <div class="f full"><label for="sDw">급강하 기준 · 시간</label><div class="range"><input type="range" id="sDw" min="0.5" max="3" step="0.1"><output id="oDw" for="sDw"></output></div><span class="help">짧을수록 더 빨리 떨어져야 낙상으로 봄 · 저장하면 보드에 적용 (펌웨어 12.16-3 이상) <span id="dropBoard"></span></span></div>
         <div class="f full"><label for="sGr">유예 시간</label><div class="range"><input type="range" id="sGr" min="10" max="15" step="1"><output id="oGr" for="sGr"></output></div><span class="help">음성 안내 후 반응을 기다리는 시간</span></div>
@@ -1694,7 +1694,7 @@ window.SWAuth = (function(){
   // 대상자 정보: 처음엔 비어 있음 (관리자가 대상자 정보 화면에서 입력)
   const DEF_PROFILE = { name:'', age:'', sex:'', blood:'', addr:'', cond:'', meds:'', mob:'', note:'', contacts:[] };
   const pnm = () => P.name || '대상자';   // 문장에 넣을 이름 (비어 있으면 "대상자")
-  const DEF_SET = { inst:2.6, th:0.5, dm:0.8, dw:1.2, grace:12, sens:'보통', voice:true, tg:true, push:true, sms:true, auto119:true };
+  const DEF_SET = { inst:2.6, th:0.9, dm:0.8, dw:1.2, grace:12, sens:'보통', voice:true, tg:true, push:true, sms:true, auto119:true };
   let P = Object.assign({}, DEF_PROFILE, store.get('sw-profile') || {});
   if (!Array.isArray(P.contacts)) P.contacts = DEF_PROFILE.contacts.slice();
   let C = Object.assign({}, DEF_SET, store.get('sw-settings') || {});
@@ -1794,7 +1794,7 @@ window.SWAuth = (function(){
     if ($('instBoard')) $('instBoard').textContent = `· 지금 보드: ${RADAR_H.toFixed(2)}m`;
     // 낙상 판정 높이·민감도도 보드 값이 기준 (새 펌웨어가 th·sens 를 보냄)
     const bth = +i.th, bs = +i.sens;
-    if (bth >= 0.2 && bth <= 1.2 && bth !== CAL.boardT){ CAL.boardT = bth; if (Math.abs(C.th - bth) > 0.004){ C.th = bth; store.set('sw-settings', C); if (draftSet) draftSet.th = bth; if ($('view-settings').hidden) fillSettingsForm(); applySettings(); } }
+    if (bth >= 0.2 && bth <= 1.6 && bth !== CAL.boardT){ CAL.boardT = bth; if (Math.abs(C.th - bth) > 0.004){ C.th = bth; store.set('sw-settings', C); if (draftSet) draftSet.th = bth; if ($('view-settings').hidden) fillSettingsForm(); applySettings(); } }
     if (bs >= 3 && bs <= 10 && bs !== CAL.boardS){ CAL.boardS = bs; const w = sensWord(bs); if (C.sens !== w){ C.sens = w; store.set('sw-settings', C); if (draftSet) draftSet.sens = w; if ($('view-settings').hidden) fillSettingsForm(); } }
     const bdm = +i.dm, bdw = +i.dw;
     if (bdm >= 0.3 && bdm <= 2 && bdw >= 0.3 && bdw <= 3 && (bdm !== CAL.boardDm || bdw !== CAL.boardDw)){ CAL.boardDm = bdm; CAL.boardDw = bdw; if (Math.abs(C.dm - bdm) > 0.004 || Math.abs(C.dw - bdw) > 0.04){ C.dm = bdm; C.dw = bdw; store.set('sw-settings', C); if (draftSet){ draftSet.dm = bdm; draftSet.dw = bdw; } if ($('view-settings').hidden) fillSettingsForm(); applySettings(); } }
@@ -2173,11 +2173,12 @@ window.SWAuth = (function(){
   /* ---------- 장치 설정 ---------- */
   function syncOutputs(){
     $('oInst').textContent = (+$('sInst').value).toFixed(2) + ' m';
+    $('oTh').textContent = (+$('sTh').value).toFixed(2) + ' m';
     $('oDm').textContent = (+$('sDm').value).toFixed(2) + ' m';
     $('oDw').textContent = (+$('sDw').value).toFixed(1) + ' 초';
     $('oGr').textContent = $('sGr').value + ' 초';
   }
-  ['sInst','sDm','sDw','sGr'].forEach(id => $(id).addEventListener('input', syncOutputs));
+  ['sInst','sTh','sDm','sDw','sGr'].forEach(id => $(id).addEventListener('input', syncOutputs));
   let draftSet = {};
   function fillSettingsForm(){
     draftSet = Object.assign({}, C);
@@ -2201,17 +2202,19 @@ window.SWAuth = (function(){
     if (Math.abs(C.inst - (LIVE.info ? RADAR_H : prev.inst)) > 0.005) sendHeight(C.inst);   // 설치 높이가 바뀌었으면 보드·레이더에도 적용
     // 낙상 판정 높이·유예·민감도도 바뀐 것만 보드로 (보드가 레이더에 설정하고 저장)
     const bi = LIVE.info || {};
+    if (Math.abs(C.th - (bi.th != null ? +bi.th : prev.th)) > 0.004) sendSetting('T' + C.th.toFixed(2));   // 유예 해제 높이
     if (Math.abs(C.dm - (bi.dm != null ? +bi.dm : prev.dm)) > 0.004 || Math.abs(C.dw - (bi.dw != null ? +bi.dw : prev.dw)) > 0.04) sendSetting('D' + C.dm.toFixed(2) + '/' + C.dw.toFixed(1));   // 폭·시간 한 번에
     if (C.grace !== (bi.grace != null ? +bi.grace : prev.grace)) sendSetting('G' + C.grace);
     if (SENS_VAL[C.sens] && (bi.sens != null ? sensWord(+bi.sens) !== C.sens : prev.sens !== C.sens)) sendSetting('S' + SENS_VAL[C.sens]);
     // 다른 화면에도 같이 (알림 채널 켜기/끄기 포함, 설치 높이는 보드 값이 기준이라 제외)
     const shared = {}; Object.keys(C).forEach(k => { if (k !== 'inst') shared[k] = C[k]; });
     shareSave({ settings: shared }, '장치 설정');
-    logShared(`장치 설정 저장 · 급강하 ${C.dm}m/${C.dw}초 · 유예 ${C.grace}초 · 민감도 ${C.sens}`, 'sys');
+    logShared(`장치 설정 저장 · 급강하 ${C.dm}m/${C.dw}초 · 해제 높이 ${C.th}m · 유예 ${C.grace}초 · 민감도 ${C.sens}`, 'sys');
   };
   $('stReset').onclick = () => { C = Object.assign({}, DEF_SET); store.set('sw-settings', C); fillSettingsForm(); applySettings(); flash('stSaved'); };
   function applySettings(){
     $('s1d').textContent = `높이(Z) 급강하 감지 · ${C.dw}초 안에 ${C.dm}m 이상 떨어지면 낙상 판단`;
+    $('s2d').textContent = `중앙 컨트롤 스피커로 음성 안내 · 유예 중 높이가 ${C.th}m 를 넘어 2초 이어지면 오탐지로 자동 해제`;
     $('s2h').textContent = `${C.grace}초 음성 안내 & 기립 확인`;
     $('s3d').textContent = '무반응 시 보호자 앱 비상 알림 · 사이트·스피커 경보';
     $('thKey').textContent = `${C.dm}m / ${C.dw}초`;
