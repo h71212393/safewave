@@ -966,7 +966,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
           <span class="badge" id="aiBadge">연결 확인 중</span>
         </div>
         <div class="aib">
-          <button type="button" class="ab" id="aB"><b style="color:#FECDD3"><svg viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6zM12 10v6M9 13h6"/></svg>119 긴급 브리핑</b><span>구급대 전달용 요약</span></button>
+          <button type="button" class="ab" id="aB"><b style="color:#FECDD3"><svg viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6zM12 10v6M9 13h6"/></svg>긴급 상황 브리핑</b><span>보호자 전달용 요약</span></button>
           <button type="button" class="ab" id="aJ"><b style="color:#99F6E4"><svg viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>낙상 위험 리포트</b><span>JSON 종합 진단</span></button>
           <button type="button" class="ab" id="aV"><b style="color:#FDE68A"><svg viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7"/></svg>AI 음성 멘트</b><span>상황 맞춤 스피커 안내</span></button>
         </div>
@@ -1028,7 +1028,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
 <!-- ================= 대상자 정보 ================= -->
 <div class="view" id="view-profile" hidden>
   <div class="vtitle" style="margin-bottom:16px">
-    <div><h2>대상자 정보</h2><p>119 브리핑과 비상연락에 쓰이는 정보입니다. 이 브라우저에만 저장됩니다.</p></div>
+    <div><h2>대상자 정보</h2><p>긴급 브리핑과 비상연락에 쓰이는 정보입니다. 이 브라우저에만 저장됩니다.</p></div>
   </div>
   <div class="fgrid">
     <section class="glass panel" aria-labelledby="hPf">
@@ -1039,7 +1039,7 @@ html.role-guest .gst-hide,html.role-guest #view-profile{display:none!important}
         <div class="f"><label for="fSex">성별</label><select id="fSex"><option>여</option><option>남</option></select></div>
         <div class="f"><label for="fBlood">혈액형</label><select id="fBlood"><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option><option>미상</option></select></div>
         <div class="f full"><label for="fAddr">주소</label><input id="fAddr" autocomplete="off"></div>
-        <div class="f full"><label for="fCond">기저질환</label><input id="fCond" autocomplete="off"><span class="help">119 브리핑에 그대로 포함됩니다.</span></div>
+        <div class="f full"><label for="fCond">기저질환</label><input id="fCond" autocomplete="off"><span class="help">긴급 브리핑에 그대로 포함됩니다.</span></div>
         <div class="f full"><label for="fMeds">복용약</label><input id="fMeds" autocomplete="off"></div>
         <div class="f full"><label for="fMob">보행 상태</label><input id="fMob" autocomplete="off"></div>
         <div class="f full"><label for="fNote">특이사항</label><textarea id="fNote"></textarea></div>
@@ -2783,8 +2783,8 @@ ${REAL ? `[센서 데이터 · 실측 (MR60FDA2)]
     if (useAi && ai === 'ready'){
       lock(true); badge('Claude 분석 중...', 'work');
       out.innerHTML = '<div class="cur" style="color:var(--mu)">센서·대상자 데이터 분석 중 </div>';
-      text = await ask(`역할: 119 응급 지휘 보조 AI. 아래 데이터로 구급대·보호자용 상황 브리핑을 작성하세요.
-형식: **1. 환자 정보** / **2. 상황 요약** / **3. 위험도** / **4. 구급대 권장 조치** 각 2줄 내외. 기저질환과 복용약을 고려하세요. ${RULE}
+      text = await ask(`역할: 응급 상황 보조 AI. 아래 데이터로 보호자용 상황 브리핑을 작성하세요.
+형식: **1. 환자 정보** / **2. 상황 요약** / **3. 위험도** / **4. 보호자 권장 조치** 각 2줄 내외. 기저질환과 복용약을 고려하세요. ${RULE}
 
 ${data()}`, { onText: ({ text }) => { out.innerHTML = '<div class="cur">' + md(text) + '</div>'; $('mSum').innerHTML = md(text); } });
       lock(false);
@@ -2792,20 +2792,20 @@ ${data()}`, { onText: ({ text }) => { out.innerHTML = '<div class="cur">' + md(t
     const fromAi = !!text;
     if (!text){
       const al = S.mode !== 'normal';
-      text = `**[119 요약 리포트 · ${now()}]**
+      text = `**[긴급 요약 리포트 · ${now()}]**
 **1. 환자 정보**
 - ${P.name} · ${P.age}세 ${P.sex} · 혈액형 ${P.blood}
 - 기저질환 ${P.cond || '없음'} · 복용약 ${P.meds || '없음'}
 **2. 상황 요약**
 - ${CUR.room}, ${REAL ? (al ? `레이더 낙상 신호 후 ${C.grace}초 기립 없음` : '낙상 신호 없음') + ' · 호흡수 확인 필요(센서 미제공)' : `${al ? `Z축 ${STAND_Z}m → ${S.z.toFixed(2)}m 급감 후 무반응` : '평상시 활동 상태'} · 호흡 ${Math.round(S.bpm)} bpm`}
 **3. 위험도**
-- ${S.mode === 'emergency' ? '높음 · 즉시 출동 권장' : S.mode === 'grace' ? '주의 · 유예 검증 중' : '낮음'}${/골다공/.test(P.cond || '') ? ' · 골다공증으로 골절 가능성 확인 필요' : ''}
-**4. 구급대 권장 조치**
-- ${REAL ? `${CUR.room} 진입` : `${CUR.room} X ${S.x.toFixed(1)}m · Y ${S.y.toFixed(1)}m 진입`}, 의식·호흡 확인 및 경추 보호`;
+- ${S.mode === 'emergency' ? '높음 · 보호자 즉시 확인 권장' : S.mode === 'grace' ? '주의 · 유예 검증 중' : '낮음'}${/골다공/.test(P.cond || '') ? ' · 골다공증으로 골절 가능성 확인 필요' : ''}
+**4. 보호자 권장 조치**
+- ${REAL ? `${CUR.room} 진입` : `${CUR.room} X ${S.x.toFixed(1)}m · Y ${S.y.toFixed(1)}m 확인`}, 무리하게 일으키지 말고 의식 확인`;
     }
     out.innerHTML = md(text) + src(fromAi);
     $('mSum').innerHTML = md(text);
-    if (fromAi){ badge('✓ 브리핑 완료', 'done'); log('Claude: 119 요약 리포트 생성 완료', 'ai'); } else idle();
+    if (fromAi){ badge('✓ 브리핑 완료', 'done'); log('Claude: 긴급 요약 리포트 생성 완료', 'ai'); } else idle();
   }
 
   async function voice(){
@@ -2854,7 +2854,7 @@ ${data()}`, { json:true });
       r = { riskLevel: lv, riskLabel: lv === 5 ? '즉시 구조 필요' : lv === 3 ? '낙상 의심' : '정상 생활', status: S.mode.toUpperCase(),
         patient: `${P.name} · ${P.age}세 · ${P.sex}`,
         findings: REAL ? [`낙상 신호: ${S.mode === 'normal' ? '없음' : '감지'}`, `재실: ${LIVE.src ? (LIVE.present ? '감지' : '없음') : '레이더 미연결'}`, `기저질환: ${P.cond || '없음'}`] : [`Z 높이 ${S.z.toFixed(2)}m (평상시 ${STAND_Z}m)`, `호흡 ${Math.round(S.bpm)} bpm`, `기저질환: ${P.cond || '없음'}`],
-        actions: lv === 5 ? ['119 출동 요청','1순위 보호자 즉시 연락','현관 개방 준비'] : lv === 3 ? ['음성 응답 확인',`${C.grace}초 후 재판정`,'보호자 대기 알림'] : ['정상 모니터링 유지','야간 동선 조명 확인','안전지대 경계 점검'],
+        actions: lv === 5 ? ['1순위 보호자 즉시 연락','보호자 방문 요청','현관 개방 준비'] : lv === 3 ? ['음성 응답 확인',`${C.grace}초 후 재판정`,'보호자 대기 알림'] : ['정상 모니터링 유지','야간 동선 조명 확인','안전지대 경계 점검'],
         notifyGuardian: lv >= 3, notify119: lv === 5 && C.auto119 };
     }
     const lv = Number(r.riskLevel) || 0;
@@ -2895,8 +2895,8 @@ ${data()}`, { json:true });
   /* ---------- 공지사항 ---------- */
   const NOTICES = [
     { b:'must', bt:'필독', d:'2026-09-12', t:'mmWave 60GHz 센서 펌웨어 v2.4 업데이트', s:'포인트 클라우드 알고리즘 개선 및 오탐지율 축소', body:'60GHz 레이더 센서의 포인트 클라우드 클러스터링 알고리즘이 개선되었습니다. 침대·소파 위 정적 상태 판별이 안정화되었고 반려동물 구별 필터가 조정되었습니다. (프로토타입 예시 공지)' },
-    { b:'info', bt:'안내', d:'2026-09-08', t:'추석 연휴 관제센터 & 119 비상 연동 점검', s:'비상 연락처 및 비접촉 센서 24시간 정상 작동 모니터링', body:'추석 연휴 기간 24시간 관제와 119 긴급 연동 통신 점검을 완료했습니다. 보호자 비상 연락처 변경이 필요하면 [대상자 정보] 메뉴에서 수정해 주세요. (프로토타입 예시 공지)' },
-    { b:'feat', bt:'기능', d:'2026-08-30', t:'Claude AI 응급 추론 엔진 적용', s:'실시간 119 요약 브리핑 및 맞춤형 케어 멘트 자동 생성', body:'낙상 발생 시 Claude가 센서 데이터와 대상자 정보를 바탕으로 119 구급대 전달용 요약 브리핑과 어르신 맞춤 스피커 안내 멘트를 생성합니다. Q&A에서 설치·운영 관련 질문도 할 수 있습니다.' }
+    { b:'info', bt:'안내', d:'2026-09-08', t:'추석 연휴 관제센터 & 비상 알림 점검', s:'비상 연락처 및 비접촉 센서 24시간 정상 작동 모니터링', body:'추석 연휴 기간 24시간 관제와 보호자 비상 알림 점검을 완료했습니다. 보호자 비상 연락처 변경이 필요하면 [대상자 정보] 메뉴에서 수정해 주세요. (프로토타입 예시 공지)' },
+    { b:'feat', bt:'기능', d:'2026-08-30', t:'Claude AI 응급 추론 엔진 적용', s:'실시간 긴급 요약 브리핑 및 맞춤형 케어 멘트 자동 생성', body:'낙상 발생 시 Claude가 센서 데이터와 대상자 정보를 바탕으로 보호자 전달용 요약 브리핑과 어르신 맞춤 스피커 안내 멘트를 생성합니다. Q&A에서 설치·운영 관련 질문도 할 수 있습니다.' }
   ];
   $('notices').innerHTML = NOTICES.map((n,i) => `<button type="button" class="ntc" data-n="${i}"><div style="min-width:0"><div class="tl"><span class="nb ${n.b}">${n.bt}</span><b>${esc(n.t)}</b></div><div class="ds">${esc(n.s)}</div></div><span class="dt">${n.d.slice(5).replace('-','.')}</span></button>`).join('');
   let lastFocus = null;
