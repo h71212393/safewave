@@ -430,8 +430,11 @@ html.embed body{background:transparent}
   .hdr-in{gap:8px;padding:8px 14px}
   .logo{width:34px;height:34px;border-radius:10px}
   .brand h1{font-size:16px}
-  .brand p,.tag,.hdr .chip:not(.clock){display:none}
+  .brand p,.tag,.hdr .chip:not(.clock):not(.user){display:none}
   .chip.clock{font-size:11px;padding:6px 8px;margin-left:auto}
+  .hdr .chip.user{gap:6px;padding:3px 4px 3px 8px;font-size:12px;max-width:100%}
+  .hdr .chip.user strong{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hdr .chip.user button{min-height:28px;padding:3px 8px}
   .pill{padding:6px 10px;font-size:12px}
   .nav{padding:0 10px}
   .nav button{padding:9px 12px 11px;font-size:13px}
